@@ -294,13 +294,15 @@ function match(c) {
   let open = [], found = 0, tries = 0, busy = false;
   view(`
     ${topBar(bi("findPairs"), starPill())}
-    <div class="memory">${cards.map((_, i) => `<button class="mcard back" data-a="flip" data-i="${i}"></button>`).join("")}</div>`, {
+    <div class="memory">${cards.map((cd, i) => `<button class="mcard" data-a="flip" data-i="${i}" aria-label="Card ${i + 1}">
+      <span class="mc-in"><span class="mc-face mc-back"></span><span class="mc-face mc-front">${cd.side === "en"
+        ? `<span class="big">${cd.w.pic}</span><b>${esc(cd.w.en)}</b>` : `<span class="lo">${esc(cd.w.lo)}</span>`}</span></span>
+    </button>`).join("")}</div>`, {
     back: c.back,
     flip: el => {
       const cd = cards[+el.dataset.i];
       if (busy || cd.done || open.includes(el)) return;
-      el.classList.remove("back"); el.classList.add("open");
-      el.innerHTML = cd.side === "en" ? `<span class="big">${cd.w.pic}</span><b>${esc(cd.w.en)}</b>` : `<span class="lo">${esc(cd.w.lo)}</span>`;
+      el.classList.add("open");
       if (cd.side === "en") say(cd.w.en);
       open.push(el);
       if (open.length < 2) return;
@@ -313,7 +315,7 @@ function match(c) {
         if (found === pairs.length) later(() => finish(c, pairs.length, tries), 900);
       } else {
         busy = true;
-        later(() => { open.forEach(x => { x.className = "mcard back"; x.innerHTML = ""; }); open = []; busy = false; }, 1000);
+        later(() => { open.forEach(x => x.classList.remove("open")); open = []; busy = false; }, 1100);
       }
     },
   });

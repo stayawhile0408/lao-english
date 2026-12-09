@@ -85,12 +85,19 @@ button { font: inherit; color: inherit; border: none; cursor: pointer; }
 
 /* Memory match */
 .memory { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.mcard { aspect-ratio: 3/4; border-radius: 18px; background: var(--orange); box-shadow: var(--shadow); font-size: 18px; padding: 6px; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; }
-.mcard.back::after { content: "🐘"; font-size: 36px; opacity: .9; }
-.mcard.open { background: var(--card); color: var(--navy); }
-.mcard.found { background: #d8f3dc; color: var(--navy); }
+/* Each card is a 3D box with two faces; adding .open turns it over. */
+.mcard { aspect-ratio: 3/4; background: none; padding: 0; font-size: 15px; perspective: 700px; }
+.mc-in { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .5s cubic-bezier(.4, .2, .2, 1.2); }
+.mcard.open .mc-in { transform: rotateY(180deg); }
+.mcard:active:not(.open) .mc-in { transform: scale(.95); }
+.mc-face { position: absolute; inset: 0; border-radius: 18px; box-shadow: var(--shadow); padding: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.mc-back { background: var(--orange); color: #fff; }
+.mc-back::after { content: "🐘"; font-size: 36px; opacity: .9; }
+.mc-front { background: var(--card); color: var(--navy); transform: rotateY(180deg); }
+.mcard.found .mc-front { background: #d8f3dc; animation: matched .5s .45s; }
+@keyframes matched { 50% { transform: rotateY(180deg) scale(1.1); } }
 .mcard .big { font-size: 34px; }
-.mcard { font-size: 15px; }
+@media (prefers-reduced-motion: reduce) { .mc-in { transition: none; } .mcard.found .mc-front { animation: none; } }
 
 /* Spelling and sentence tiles */
 .slots { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; min-height: 64px; margin: 14px 0; }
