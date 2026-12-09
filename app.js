@@ -462,12 +462,22 @@ function sayIt(c) {
       hear: () => say(w.en), slow: () => say(w.en, true),
       skip: () => { i++; round(); },
       mic: btn => {
-        if (rec) return;
-        speechSynthesis.cancel();
-        const fb = $app.querySelector(".feedback"), g = gen;
-        rec = new SR(); rec.lang = "en-US"; rec.maxAlternatives = 5; rec.interimResults = false;
+        // Tapping again while listening stops it, so the button can never get stuck.
+        if (rec) return rec.quit("");
+        if ("speechSynthesis" in window) speechSynthesis.cancel();
+        const fb = $app.querySelector(".feedback"), g = gen, r = new SR();
+        let heard = false, began = false, msg = "";
+        rec = r; r.lang = "en-US"; r.maxAlternatives = 5; r.interimResults = false;
         btn.classList.add("on"); fb.innerHTML = bi("listening");
-        rec.onresult = e => {
+        // Some browsers (Firefox) accept start() but never really listen. If nothing begins
+        // within 8 seconds (time to answer the permission pop-up), give up and say so. After 12 seconds, stop and use what was heard.
+        const t1 = setTimeout(() => { if (!began) r.quit(bi("noMic")); }, 8000);
+        const t2 = setTimeout(() => { try { r.stop(); } catch {} }, 12000);
+        // Clean up without waiting for the browser's "end" event, which may never come.
+        r.quit = m => { msg = m; try { r.abort(); } catch {} r.onend(); };
+        r.onstart = r.onaudiostart = () => { began = true; };
+        r.onresult = e => {
+          heard = true;
           if (g !== gen) return;
           const alts = [...e.results[0]].map(a => a.transcript);
           const ok = alts.some(a => norm(a).includes(norm(w.en)));
@@ -481,9 +491,23 @@ function sayIt(c) {
             fb.innerHTML = `<div class="bi"><span class="en">${UI.heard[0]}: "${esc(alts[0])}"</span><span class="lo">${UI.tryAgain[1]} · ${UI.tryAgain[0]}</span></div>`;
           }
         };
-        rec.onerror = () => { if (g === gen) fb.innerHTML = bi("tryAgain"); };
-        rec.onend = () => { btn.classList.remove("on"); if (g === gen) rec = null; };
-        try { rec.start(); } catch { rec = null; btn.classList.remove("on"); }
+        r.onerror = e => {
+          msg = e.error === "not-allowed" ? bi("micBlocked")
+              : e.error === "no-speech" ? bi("noHear")
+              : e.error === "aborted" ? msg
+              : /network|service-not-allowed|language-not-supported|audio-capture/.test(e.error) ? bi("noMic")
+              : bi("tryAgain");
+        };
+        r.onend = () => {
+          if (r.ended) return;
+          r.ended = true;
+          clearTimeout(t1); clearTimeout(t2);
+          if (rec === r) rec = null;
+          if (g !== gen) return;
+          btn.classList.remove("on");
+          if (!heard) fb.innerHTML = msg;
+        };
+        try { r.start(); } catch { r.quit(bi("noMic")); }
       },
     });
     say(w.en);

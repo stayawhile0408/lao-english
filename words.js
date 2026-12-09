@@ -238,6 +238,8 @@ const UI = {
   listening: ["Listening…", "ກຳລັງຟັງ…"],
   heard: ["I heard", "ຂ້ອຍໄດ້ຍິນ"],
   noMic: ["Speaking practice needs Chrome or Safari with a microphone.", "ຕ້ອງໃຊ້ Chrome ຫຼື Safari ທີ່ມີໄມໂຄຣໂຟນ"],
+  micBlocked: ["Please allow the microphone, then tap 🎤 again.", "ກະລຸນາອະນຸຍາດໃຫ້ໃຊ້ໄມໂຄຣໂຟນ ແລ້ວກົດ 🎤 ອີກຄັ້ງ"],
+  noHear: ["I didn't hear you. Tap 🎤 and speak.", "ບໍ່ໄດ້ຍິນສຽງ. ກົດ 🎤 ແລ້ວເວົ້າ"],
   skip: ["Skip", "ຂ້າມ"],
   findPairs: ["Find the matching pairs", "ຊອກຫາຄູ່ທີ່ກົງກັນ"],
   newSticker: ["New sticker!", "ສະຕິກເກີໃໝ່!"],
