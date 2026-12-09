@@ -4,7 +4,7 @@
   --shadow: 0 6px 0 rgba(2, 48, 71, .15);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; }
+html, body { margin: 0; height: 100%; overflow-x: clip; }
 body {
   font-family: "Baloo 2", "Noto Sans Lao", system-ui, sans-serif;
   background: linear-gradient(180deg, #bde0fe 0%, var(--cream) 60%);
@@ -64,6 +64,28 @@ button { font: inherit; color: inherit; border: none; cursor: pointer; }
 .card .word { font-size: 44px; font-weight: 800; color: var(--blue); line-height: 1.2; margin: 8px 0; }
 .card .word.sentence { font-size: 32px; }
 .card .lo { font-size: 26px; }
+/* Learn: a stack of flash cards. All cards share one grid cell, so the deck is as tall as its tallest card. */
+.deck { display: grid; margin-bottom: 34px; perspective: 1000px; }
+.fc { grid-area: 1 / 1; margin: 0; display: flex; flex-direction: column; justify-content: center; transform-origin: 50% 100%;
+  transition: transform .45s cubic-bezier(.3, .7, .3, 1), opacity .45s; }
+.fc[data-pos="0"] { z-index: 3; }
+.fc[data-pos="1"] { z-index: 2; transform: translateY(14px) scale(.95) rotate(-2deg); }
+.fc[data-pos="2"] { z-index: 1; transform: translateY(28px) scale(.9) rotate(2.5deg); }
+.fc[data-pos="3"] { z-index: 0; transform: translateY(28px) scale(.9) rotate(2.5deg); opacity: 0; }
+.fc:not([data-pos="0"]) { pointer-events: none; }
+.fc:not([data-pos="0"]) > * { opacity: .25; transition: opacity .3s; }
+.fc > * { transition: opacity .3s .15s; }
+.fc.to-back > * { opacity: 1; transition: opacity .2s .4s; }
+/* The top card lifts off to the right, then slides in behind the deck. Back plays it in reverse. */
+.fc.to-back { animation: to-back .75s ease-in-out both; }
+.fc.from-back { animation: to-back .75s ease-in-out reverse both; }
+@keyframes to-back {
+  0%   { z-index: 4; transform: none; opacity: 1; }
+  45%  { z-index: 4; transform: translateX(58%) translateY(-24px) rotate(12deg) rotateY(-20deg); opacity: 1; }
+  55%  { z-index: 0; transform: translateX(52%) translateY(-12px) rotate(10deg) rotateY(-20deg) scale(.92); opacity: 1; }
+  100% { z-index: 0; transform: translateY(28px) scale(.9) rotate(2.5deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .fc { transition: none; } .fc.to-back, .fc.from-back { animation: none; } }
 .speak { display: flex; gap: 10px; justify-content: center; margin-top: 12px; }
 .speak button { background: var(--sky); border-radius: 999px; padding: 10px 18px; font-size: 20px; box-shadow: var(--shadow); }
 .dots { display: flex; gap: 6px; justify-content: center; margin: 10px 0; flex-wrap: wrap; }

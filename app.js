@@ -222,32 +222,50 @@ function stickers() {
 
 // ---------- activities ----------
 function learn(c) {
+  // A deck of flash cards. data-pos says where each card sits: 0 = on top, 1 and 2 = peeking out behind, 3 = hidden.
+  // Next sends the top card behind the deck; Back brings the last one forward again.
+  const n = c.list.length;
   let i = 0;
-  const show = () => {
-    const w = c.list[i];
-    view(`
-      ${topBar(bar(i + 1, c.list.length), starPill())}
-      <div class="card">
+  view(`
+    ${topBar(bar(1, n), starPill())}
+    <div class="deck">${c.list.map((w, k) => `
+      <div class="card fc" data-k="${k}">
         <div class="pic">${w.pic}</div>
         <div class="word ${w.sentence ? "sentence" : ""}">${esc(w.en)}</div>
         <div class="lo">${esc(w.lo)}</div>
         <div class="speak"><button data-a="hear">🔊</button><button data-a="slow">🐢</button></div>
-      </div>
-      <div class="row">
-        <button class="wide blue" data-a="prev" ${i ? "" : "disabled"}>⬅</button>
-        <button class="wide" data-a="next">${i < c.list.length - 1 ? "➡" : bi("done")}</button>
-      </div>`, {
-      back: c.back,
-      hear: () => say(w.en), slow: () => say(w.en, true),
-      prev: () => { i--; show(); },
-      next: () => {
-        const p = me(); if (!(w.key in p.words)) { p.words[w.key] = 0; save(); }
-        if (++i < c.list.length) show(); else finish(c, c.list.length, c.list.length);
-      },
-    });
-    say(w.en);
-  };
-  show();
+      </div>`).join("")}
+    </div>
+    <div class="row">
+      <button class="wide blue" data-a="prev">⬅</button>
+      <button class="wide" data-a="next"></button>
+    </div>`, {
+    back: c.back,
+    hear: () => say(c.list[i].en), slow: () => say(c.list[i].en, true),
+    prev: () => { if (i) { i--; place(); animate(i, "from-back"); } },
+    next: () => {
+      const w = c.list[i], p = me();
+      if (!(w.key in p.words)) { p.words[w.key] = 0; save(); }
+      if (i === n - 1) return finish(c, n, n);
+      animate(i, "to-back"); i++; place();
+    },
+  });
+  const cards = [...$app.querySelectorAll(".fc")];
+  function animate(k, cls) {
+    const el = cards[k];
+    el.classList.remove("to-back", "from-back");
+    void el.offsetWidth; // restart the animation if it was already running
+    el.classList.add(cls);
+    el.addEventListener("animationend", () => el.classList.remove(cls), { once: true });
+  }
+  function place() {
+    cards.forEach((el, k) => { el.dataset.pos = k < i ? 3 : Math.min(k - i, 3); });
+    $app.querySelector(".top .title").innerHTML = bar(i + 1, n);
+    $app.querySelector("[data-a=prev]").disabled = !i;
+    $app.querySelector("[data-a=next]").innerHTML = i < n - 1 ? "➡" : bi("done");
+    say(c.list[i].en);
+  }
+  place();
 }
 
 function quiz(c) {

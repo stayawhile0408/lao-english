@@ -1,5 +1,5 @@
 // Lets the app work offline once it has been opened. Bump VERSION after changing files.
-const VERSION = "v2";
+const VERSION = "v3";
 const FILES = ["./", "index.html", "style.css", "app.js", "words.js", "manifest.json", "icon.svg"];
 self.addEventListener("install", e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES))));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k))))));
