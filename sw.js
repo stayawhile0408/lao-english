@@ -1,5 +1,5 @@
 // Lets the app work offline once it has been opened. Bump VERSION after changing files.
-const VERSION = "v6";
+const VERSION = "v7";
 // Pictures and voice clips never change once made, so they are kept in their own cache
 // that is not thrown away when the app is updated.
 const MEDIA = "media-1";

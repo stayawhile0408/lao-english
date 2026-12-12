@@ -331,7 +331,9 @@ const GAMES = { learn: "📚", quiz: "❓", match: "🃏", spell: "🔤", build:
 function gamesFor(u) {
   if (u.kind === "letters") return ["learn", "quiz", "match"];
   if (u.kind === "sounds") return ["learn", "quiz", "say"];
-  return ["learn", "quiz", ...(u.W.length ? ["match", "spell"] : []), ...(u.P.length ? ["build"] : []), "say"];
+  // Spell needs single words ("wake up" cannot be spelled with letter tiles); Build needs sentences of three words or more.
+  const spellable = u.W.filter(w => /^[a-z]+$/i.test(w.en)).length >= 3, buildable = u.P.filter(canBuild).length >= 3;
+  return ["learn", "quiz", ...(u.W.length ? ["match"] : []), ...(spellable ? ["spell"] : []), ...(buildable ? ["build"] : []), "say"];
 }
 function unit(u) {
   const p = me(), nx = nextLesson(p), best = p.best || {};
@@ -403,6 +405,7 @@ function review() {
 // Ask the questions one by one. A wrong answer comes back once more at the end.
 function runSteps(steps, o) {
   const queue = [...steps], total = steps.length;
+  if (!total) return o.back();   // nothing to ask: no free stars
   let right = 0, asked = 0;
   const next = () => {
     if (!queue.length) return o.done(right, total);
@@ -505,8 +508,9 @@ function optionsFor(w, n = 3) {
   const fits = x => x !== w && x.en !== w.en && x.pic !== w.pic && (T(x) !== T(w) || !T(w));
   let pool = (w.kind === "phrase" ? w.unit.P : w.unit.W).filter(fits);
   if (pool.length < n) pool = itemsFor(me()).filter(x => x.kind === w.kind && fits(x));
+  // No two answers may look the same: not the same English, and not the same translation.
   const seen = new Set(), out = [];
-  for (const x of shuffle(pool)) if (!seen.has(x.en) && out.length < n) { seen.add(x.en); out.push(x); }
+  for (const x of shuffle(pool)) if (!seen.has(x.en) && !seen.has(T(x) || x.en) && out.length < n) { seen.add(x.en); seen.add(T(x) || x.en); out.push(x); }
   return shuffle([w, ...out]);
 }
 // A question with buttons to choose from. q = { prompt, opts: [{ html, ok }], say, auto, w, one }
