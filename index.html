@@ -4,11 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffb703">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Nong Chang">
+  <meta name="description" content="Fun English lessons for Lao speakers">
   <title>Nong Chang English</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="icon" href="icon.svg">
-  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Noto+Sans+Lao:wght@400;700&display=swap" rel="stylesheet">
@@ -18,7 +22,10 @@
   <div id="app"></div>
   <canvas id="confetti"></canvas>
   <script src="pictures.js"></script>
-  <script src="words.js"></script>
+  <script src="course/en.js"></script>
+  <!-- One line per language pack. To add a language, add its file here. -->
+  <script src="lang/lo.js"></script>
+  <script src="audio/clips.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

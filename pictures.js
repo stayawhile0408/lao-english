@@ -63,3 +63,45 @@ function scene(...who) {
   const vw = x + 4;
   return `<svg class="drawn" viewBox="0 0 ${vw} 100" style="width:${(vw / 100).toFixed(2)}em;height:1em" role="img" aria-hidden="true">${parts.join("")}</svg>`;
 }
+
+// ---------- every other picture ----------
+// The course names its pictures as emoji. The app shows them as picture files from the pics/ folder,
+// so they look the same on every phone. (tools/get-pictures.py downloads the files.)
+// If a file is missing, the phone's own emoji is shown instead.
+function picId(e) {
+  if (!e.includes("‍")) e = e.replace(/️/g, "");
+  return [...e].map(c => c.codePointAt(0).toString(16)).join("-");
+}
+function emo(e) {
+  return `<img class="emo" src="pics/${picId(e)}.svg" alt="${e}" draggable="false" onerror="this.outerHTML=this.alt">`;
+}
+// Small drawings for things that have no emoji. Use them in the course as "art:table".
+const ART = {
+  table: `<rect x="17" y="44" width="9" height="42" rx="3" fill="#8d4f17"/><rect x="74" y="44" width="9" height="42" rx="3" fill="#8d4f17"/>
+    <rect x="14" y="44" width="72" height="9" fill="#9c5a1c"/><rect x="6" y="32" width="88" height="14" rx="5" fill="#c97b2c"/>`,
+};
+// pic("🐶") is an emoji picture, pic("#12") is big text, pic("scene:man*,boy") is a drawn family scene.
+function pic(p) {
+  if (p.startsWith("scene:")) return scene(...p.slice(6).split(","));
+  if (p[0] === "#") return `<span class="glyph">${p.slice(1)}</span>`;
+  if (p.startsWith("art:")) return `<svg class="drawn" viewBox="0 0 100 100" style="width:1em;height:1em" role="img" aria-hidden="true">${ART[p.slice(4)] || ""}</svg>`;
+  return emo(p);
+}
+
+// ---------- Nong Chang, the mascot ----------
+// An original little elephant, drawn here so it belongs to the app. (icon.svg is the same drawing.)
+const MASCOT_ART = `
+  <ellipse cx="22" cy="54" rx="21" ry="26" fill="#5fa8d3"/><ellipse cx="24" cy="56" rx="12.5" ry="17" fill="#ffc8dd"/>
+  <ellipse cx="98" cy="54" rx="21" ry="26" fill="#5fa8d3"/><ellipse cx="96" cy="56" rx="12.5" ry="17" fill="#ffc8dd"/>
+  <ellipse cx="60" cy="54" rx="37" ry="35" fill="#8ecae6"/>
+  <path d="M55 24 q3 -10 9 -3" stroke="#5fa8d3" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+  <path d="M71 76 q6 5 11 -2" stroke="#023047" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <path d="M60 60 C60 84 56 101 69 105 C80 108 87 99 83 91" fill="none" stroke="#5fa8d3" stroke-width="18.5" stroke-linecap="round"/>
+  <path d="M60 60 C60 84 56 101 69 105 C80 108 87 99 83 91" fill="none" stroke="#8ecae6" stroke-width="15" stroke-linecap="round"/>
+  <path d="M53.5 80 q6.5 3 13 0 M53 90 q6.5 3.5 13 1" stroke="#5fa8d3" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <ellipse cx="43" cy="50" rx="5.2" ry="6" fill="#023047"/><circle cx="45" cy="47.5" r="2" fill="#fff"/>
+  <ellipse cx="77" cy="50" rx="5.2" ry="6" fill="#023047"/><circle cx="79" cy="47.5" r="2" fill="#fff"/>
+  <ellipse cx="35" cy="63" rx="6.5" ry="4.2" fill="#ffafcc" opacity=".85"/><ellipse cx="85" cy="63" rx="6.5" ry="4.2" fill="#ffafcc" opacity=".85"/>`;
+function mascot() {
+  return `<svg class="drawn" viewBox="0 0 120 120" style="width:1em;height:1em" role="img" aria-label="Nong Chang">${MASCOT_ART}</svg>`;
+}

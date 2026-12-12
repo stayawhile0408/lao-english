@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Check the translations · Nong Chang English</title>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Noto+Sans+Lao:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .sheet { background: #fff; border-radius: 20px; box-shadow: var(--shadow); overflow: hidden; margin-bottom: 8px; }
+    .line { display: grid; grid-template-columns: 44px 1fr 1fr; gap: 8px; align-items: center; width: 100%; padding: 8px 12px; background: none; text-align: left; font-size: 18px; border-bottom: 1px solid #eef2f5; }
+    .line .p { font-size: 30px; text-align: center; }
+    .line.fixed { background: #fff3cd; }
+    .line.missing { background: #ffd6de; }
+    .line.fixed s { opacity: .5; display: block; font-size: .8em; }
+    .bar { position: sticky; top: 0; z-index: 5; background: var(--cream); padding: 8px 0; display: flex; gap: 8px; }
+    .bar .wide { margin: 0; font-size: 17px; padding: 10px; }
+    .help { background: #fff; border-radius: 20px; padding: 14px 16px; font-size: 17px; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div class="top"><a class="back" href="./" style="display:flex;align-items:center;justify-content:center;text-decoration:none">⬅</a><div class="title"><b>Check the translations</b></div></div>
+  <div class="help">
+    <b>Tap a line that is wrong or sounds strange, and type how you would say it.</b> When you are done, press Copy and send the list to the person who looks after the app.
+    <div class="tr" lang="lo">ແຕະແຖວທີ່ຜິດ ຫຼື ຟັງແລ້ວແປກ ແລ້ວພິມຄຳທີ່ຖືກຕ້ອງ. ເມື່ອແລ້ວໆ ໃຫ້ກົດ Copy ແລ້ວສົ່ງລາຍການໃຫ້ຜູ້ດູແລແອັບ.</div>
+  </div>
+  <div class="bar"><button class="wide" id="copy">Copy my changes (<span id="n">0</span>)</button><button class="wide blue" id="only">Show only my changes</button></div>
+  <p id="gaps"></p>
+  <div id="list"></div>
+</div>
+<script src="pictures.js"></script>
+<script src="course/en.js"></script>
+<script src="lang/lo.js"></script>
+<script>
+// A page for a native speaker to check every translation. Changes are remembered on this device
+// and copied out as a list; they are put into lang/lo.js by hand afterwards.
+const CODE = new URLSearchParams(location.search).get("lang") || Object.keys(LANGS)[0], PACK = LANGS[CODE];
+const KEY = "nongchang-check-" + CODE;
+let fixes = {}; try { fixes = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+let only = false;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const rows = [];   // { id, group, pic, en, own }
+for (const k in COURSE.ui) rows.push({ id: "ui:" + k, group: "The app's own words", pic: "", en: COURSE.ui[k], own: PACK.ui[k] || "" });
+for (const u of COURSE.units) {
+  const t = PACK.units[u.id] || { text: {} }, group = u.title;
+  rows.push({ id: u.id + ":(title)", group, pic: u.icon, en: u.title, own: t.title || "" });
+  const all = [...(u.pairs || []).flat(), ...(u.words || []), ...(u.phrases || []), ...(u.talk || []).map(([, en]) => ["💬", en])];
+  const seen = new Set();
+  for (const [p, en] of all) if (!seen.has(en)) { seen.add(en); rows.push({ id: u.id + ":" + en, group, pic: p, en, own: t.text[en] || "" }); }
+}
+function draw() {
+  let html = "", group = null;
+  for (const r of rows) {
+    const fix = fixes[r.id];
+    if (only && fix == null) continue;
+    if (r.group !== group) { if (group !== null) html += "</div>"; group = r.group; html += `<h2>${esc(group)}</h2><div class="sheet">`; }
+    html += `<button class="line ${fix != null ? "fixed" : r.own ? "" : "missing"}" data-id="${esc(r.id)}"><span class="p">${r.pic ? pic(r.pic) : ""}</span><span>${esc(r.en)}</span>
+      <span class="tr" lang="${CODE}">${fix != null ? `<s>${esc(r.own)}</s>${esc(fix)}` : esc(r.own)}</span></button>`;
+  }
+  document.getElementById("list").innerHTML = html + "</div>";
+  document.getElementById("n").textContent = Object.keys(fixes).length;
+  const gaps = rows.filter(r => !r.own).length;
+  document.getElementById("gaps").textContent = gaps ? `${gaps} lines have no translation yet (shown in pink).` : "";
+}
+document.getElementById("list").addEventListener("click", e => {
+  const el = e.target.closest(".line"); if (!el) return;
+  const r = rows.find(x => x.id === el.dataset.id);
+  const v = prompt(r.en, fixes[r.id] != null ? fixes[r.id] : r.own);
+  if (v === null) return;
+  if (v.trim() === r.own || !v.trim()) delete fixes[r.id]; else fixes[r.id] = v.trim();
+  localStorage.setItem(KEY, JSON.stringify(fixes)); draw();
+});
+document.getElementById("only").onclick = e => { only = !only; e.target.textContent = only ? "Show everything" : "Show only my changes"; draw(); };
+document.getElementById("copy").onclick = async e => {
+  const text = rows.filter(r => fixes[r.id] != null).map(r => `${r.id} | ${r.own} -> ${fixes[r.id]}`).join("\n");
+  try { await navigator.clipboard.writeText(text); e.target.firstChild.textContent = "Copied! ("; }
+  catch { prompt("Copy this:", text); }
+};
+draw();
+</script>
+</body>
+</html>

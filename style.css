@@ -10,14 +10,15 @@ body {
   background: linear-gradient(180deg, #bde0fe 0%, var(--cream) 60%);
   color: var(--navy); min-height: 100vh;
 }
-.lo { font-family: "Noto Sans Lao", "Baloo 2", sans-serif; line-height: 1.6; }
+/* .tr = text in the learner's own language. Its font comes from the language pack. */
+.tr { font-family: var(--tr-font, "Noto Sans Lao"), "Baloo 2", sans-serif; line-height: 1.6; }
 #app { max-width: 720px; margin: 0 auto; padding: 16px 16px calc(32px + env(safe-area-inset-bottom)); }
 button { font: inherit; color: inherit; border: none; cursor: pointer; }
 
 /* Two-language label */
 .bi { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .bi .en { font-weight: 700; }
-.bi .lo { font-size: .8em; opacity: .75; }
+.bi .tr { font-size: .8em; opacity: .75; }
 
 /* Top bar */
 .top { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
@@ -28,9 +29,9 @@ button { font: inherit; color: inherit; border: none; cursor: pointer; }
 
 /* Mascot header */
 .hero { text-align: center; margin: 8px 0 18px; }
-.hero .mascot { font-size: 72px; display: inline-block; animation: bob 3s ease-in-out infinite; }
+.hero .mascot { font-size: 104px; line-height: 1; display: inline-block; animation: bob 3s ease-in-out infinite; }
 .hero h1 { margin: 0; font-size: 34px; color: var(--orange); text-shadow: 0 3px 0 #fff; }
-.hero .lo { font-size: 18px; }
+.hero .tr { font-size: 18px; }
 @keyframes bob { 50% { transform: translateY(-6px); } }
 
 /* Grids of big buttons */
@@ -47,7 +48,7 @@ button { font: inherit; color: inherit; border: none; cursor: pointer; }
 .tile.add { border: 3px dashed var(--sky); background: transparent; box-shadow: none; }
 .tile .x { position: absolute; top: 6px; right: 8px; background: none; font-size: 16px; opacity: .4; }
 
-.wide { width: 100%; margin-top: 14px; padding: 14px; border-radius: 20px; font-size: 20px; background: var(--sun); box-shadow: var(--shadow); }
+.wide { display: flex; align-items: center; justify-content: center; gap: 8px; position: relative; width: 100%; margin-top: 14px; padding: 14px; border-radius: 20px; font-size: 20px; background: var(--sun); box-shadow: var(--shadow); }
 .wide.blue { background: var(--sky); }
 .wide.green { background: var(--green); color: #fff; }
 .wide:disabled { opacity: .4; }
@@ -63,7 +64,7 @@ button { font: inherit; color: inherit; border: none; cursor: pointer; }
 .card .pic { font-size: 110px; line-height: 1.1; }
 .card .word { font-size: 44px; font-weight: 800; color: var(--blue); line-height: 1.2; margin: 8px 0; }
 .card .word.sentence { font-size: 32px; }
-.card .lo { font-size: 26px; }
+.card > .tr { font-size: 26px; display: block; }
 /* Learn: a stack of flash cards. All cards share one grid cell, so the deck is as tall as its tallest card. */
 .deck { display: grid; margin-bottom: 34px; perspective: 1000px; }
 .fc { grid-area: 1 / 1; margin: 0; display: flex; flex-direction: column; justify-content: center; transform-origin: 50% 100%;
@@ -87,7 +88,7 @@ button { font: inherit; color: inherit; border: none; cursor: pointer; }
 }
 @media (prefers-reduced-motion: reduce) { .fc { transition: none; } .fc.to-back, .fc.from-back { animation: none; } }
 .speak { display: flex; gap: 10px; justify-content: center; margin-top: 12px; }
-.speak button { background: var(--sky); border-radius: 999px; padding: 10px 18px; font-size: 20px; box-shadow: var(--shadow); }
+.speak button { background: #fff; border: 3px solid var(--sun); border-radius: 999px; padding: 10px 18px; font-size: 20px; box-shadow: var(--shadow); }
 .dots { display: flex; gap: 6px; justify-content: center; margin: 10px 0; flex-wrap: wrap; }
 .dots i { width: 10px; height: 10px; border-radius: 50%; background: #d6e4ec; }
 .dots i.on { background: var(--orange); }
@@ -114,7 +115,7 @@ button { font: inherit; color: inherit; border: none; cursor: pointer; }
 .mcard:active:not(.open) .mc-in { transform: scale(.95); }
 .mc-face { position: absolute; inset: 0; border-radius: 18px; box-shadow: var(--shadow); padding: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .mc-back { background: var(--orange); color: #fff; }
-.mc-back::after { content: "🐘"; font-size: 36px; opacity: .9; }
+.mc-back .drawn { font-size: 46px; }
 .mc-front { background: var(--card); color: var(--navy); transform: rotateY(180deg); }
 .mcard.found .mc-front { background: #d8f3dc; animation: matched .5s .45s; }
 @keyframes matched { 50% { transform: rotateY(180deg) scale(1.1); } }
@@ -160,3 +161,66 @@ label { font-weight: 700; }
 .drawn { display: inline-block; vertical-align: middle; overflow: visible; }
 .card .pic .drawn { font-size: 1.35em; }
 .mcard .big .drawn { font-size: 2.1em; max-width: 100%; height: auto !important; }
+
+/* Pictures: emoji are shown as picture files (pics/), big text for letters and numbers */
+.emo { width: 1em; height: 1em; vertical-align: -.14em; display: inline-block; }
+.glyph { font-weight: 800; color: var(--blue); letter-spacing: 1px; white-space: nowrap; }
+.card .pic .glyph { font-size: .8em; }
+.choice .glyph { font-size: 44px; }
+.mcard .glyph { font-size: 40px; }
+.word.small { font-size: 32px; }
+.word u { color: var(--orange); text-decoration-thickness: 4px; text-underline-offset: 5px; }
+h2 { margin: 24px 0 10px; font-size: 22px; }
+h2 .bi, .bi.left { align-items: flex-start; text-align: left; }
+.about { text-align: center; font-size: 14px; opacity: .7; margin-top: 22px; }
+.about a { color: inherit; }
+.won { font-size: 64px; margin: 10px 0 0; }
+
+/* Home: the big Continue button, today's goal, the path of units */
+.go { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 18px; border-radius: 28px; text-align: left;
+  background: linear-gradient(135deg, var(--sun), var(--orange)); color: var(--navy); box-shadow: var(--shadow); font-size: 24px; }
+.go:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(2,48,71,.15); }
+.go .mascot { font-size: 76px; line-height: 1; flex: none; }
+.go .what { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.go .sub { font-size: 17px; font-weight: 700; background: rgba(255,255,255,.6); border-radius: 12px; padding: 2px 10px; align-self: flex-start; margin-top: 4px; }
+.go .play { font-size: 44px; flex: none; }
+.pill.met { background: var(--green); color: #fff; }
+.badge { position: absolute; top: -8px; right: -4px; background: var(--red); color: #fff; border-radius: 999px; min-width: 30px; padding: 0 8px; font-size: 18px; font-weight: 800; line-height: 30px; }
+.tile.now { outline: 4px solid var(--orange); outline-offset: -4px; }
+.tile .tick { position: absolute; top: 8px; right: 10px; font-size: 22px; }
+.st3 { white-space: nowrap; }
+.st3 .off { opacity: .22; filter: grayscale(1); }
+
+/* A unit's page: its lessons in order, then the practice games */
+.lessons { display: flex; flex-direction: column; gap: 10px; }
+.lrow { display: flex; align-items: center; gap: 12px; background: var(--card); border-radius: 22px; padding: 12px 14px; box-shadow: var(--shadow); text-align: left; font-size: 19px; }
+.lrow:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(2,48,71,.15); }
+.lrow.now { outline: 4px solid var(--orange); outline-offset: -4px; }
+.lrow .num { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--sky); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 22px; }
+.lrow .what { flex: 1; min-width: 0; }
+.lrow .sub { display: block; font-size: 15px; opacity: .65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grid.games { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.grid.games .tile { font-size: 15px; padding: 12px 6px; border-radius: 20px; }
+.grid.games .tile .big { font-size: 36px; }
+
+/* Questions with one answer per row (phrases, conversations) */
+.choices.one { grid-template-columns: 1fr; }
+.choices.one .choice { min-height: 64px; font-size: 20px; padding: 10px 14px; }
+.prompt .card { margin-bottom: 12px; }
+.prompt .speak { margin: 10px 0; }
+
+/* Two words that sound alike */
+.hint { font-size: 17px; margin-bottom: 12px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.half { background: #f1f8fc; border-radius: 22px; padding: 12px 6px; display: flex; flex-direction: column; align-items: center; }
+.half .pic { font-size: 64px; }
+.half .tr { font-size: 18px; }
+
+/* Conversations look like a chat */
+.chat { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+.bubble { display: flex; align-items: flex-end; gap: 8px; background: none; padding: 0; text-align: left; max-width: 88%; font-size: 20px; }
+.bubble .who { font-size: 40px; flex: none; }
+.bubble .said { background: var(--card); border-radius: 22px 22px 22px 6px; padding: 10px 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; }
+.bubble .said .tr { font-size: .8em; opacity: .75; }
+.bubble.me { align-self: flex-end; flex-direction: row-reverse; }
+.bubble.me .said { background: #d8f3dc; border-radius: 22px 22px 6px 22px; }
