@@ -43,6 +43,7 @@ let only = false;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const rows = [];   // { id, group, pic, en, own }
 for (const k in COURSE.ui) rows.push({ id: "ui:" + k, group: "The app's own words", pic: "", en: COURSE.ui[k], own: PACK.ui[k] || "" });
+for (const sc of COURSE.scenes || []) rows.push({ id: "scene:" + sc.id, group: "The app's own words", pic: sc.icon, en: sc.title, own: (PACK.scenes || {})[sc.id] || "" });
 for (const u of COURSE.units) {
   const t = PACK.units[u.id] || { text: {} }, group = u.title;
   rows.push({ id: u.id + ":(title)", group, pic: u.icon, en: u.title, own: t.title || "" });

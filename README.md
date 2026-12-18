@@ -12,9 +12,9 @@ It is a plain web page with no build step: open `index.html` through any web ser
 | `course/en.js` | The English course: every unit, word, phrase and conversation, in teaching order. No translations. |
 | `lang/lo.js` | The Lao language pack: the Lao for every line of the course and for the app's own buttons. |
 | `app.js` | The app: screens, lessons, review, games, stars. |
-| `pictures.js` | The drawn family scenes, the mascot, and the code that shows pictures. |
-| `art.js` | Drawn pictures for words an emoji cannot show well: body parts, in/on/under, opposites, amounts. Used in the course as `"art:arm"`. |
-| `pics/` | One picture file per emoji the course uses (Twemoji, CC-BY 4.0). |
+| `pictures.js` | The code that shows pictures. |
+| `art.js` | The list of the app's own 3D pictures (family, body parts, in/on/under, opposites, amounts, the mascot). Written by `tools/make-art.sh`. Used in the course as `"art:arm"`. |
+| `pics/` | One picture file per emoji the course uses (Fluent Emoji 3D by Microsoft, MIT license: see `pics/LICENSE`), plus the app's own pictures (`art-*.webp`). |
 | `audio/` | One voice clip per English word, phrase and conversation line. |
 | `check.html` | A page where a native speaker can check and correct every translation. |
 | `sw.js`, `manifest.json`, `icons/` | Make the app installable and usable without internet. |
@@ -27,6 +27,21 @@ It is a plain web page with no build step: open `index.html` through any web ser
 - A lesson shows the new things on cards, then asks about each one twice. Wrong answers come back at the end.
 - Every answer is remembered. A word answered right comes back for review after 1, 2, 4, 8, then 16 days;
   a word answered wrong comes back the same day. The Review button on the home screen shows how many are due.
+
+## The games
+
+On every unit's page: Learn (cards), Quiz, Pop the Balloon, Memory Match, Spell It, Build a Sentence,
+Fill the Gap, Role Play (for units with a conversation) and Say It. A unit only shows the games its words allow.
+
+On the home screen:
+- **Daily Challenge**: eight questions on words already learned. Finishing it gives a bonus sticker, once a day.
+- **Games**: the game room. Speed Round (one minute, best score kept), Pop the Balloon and Sort It use the words
+  the person has met so far; Find It has big pictures with things to tap.
+
+To add a Find It scene: add it under `scenes` in `course/en.js` (each thing is a word of the course and a place
+in the picture), its title under `scenes` in `lang/lo.js`, and its background in `tools/blender/render.py`
+(look for `backdrop`), then run `tools/make-art.sh scene-name`. Which units Sort It may use is the `sort` list
+in `course/en.js`. The small grammar words Fill the Gap knows (am / is / are...) are the `GAPS` list in `app.js`.
 
 ## Adding words
 
@@ -45,8 +60,19 @@ It is a plain web page with no build step: open `index.html` through any web ser
 
 The first screen then shows a "My language" choice. Pictures, voice clips, lessons and games are shared by all languages.
 
+## The app's own pictures
+
+Words that no emoji shows well have their own 3D pictures, made with Blender so they match the emoji.
+`tools/make-art.sh` renders them all (`tools/blender/render.py` holds the models: people, a face, a hand,
+a box and a ball...), adds a yellow glow around the part the word is about, builds a few more from emoji
+pictures (`tools/blender/compose.py`), makes the backgrounds of the Find It scenes (`pics/scene-*.webp`), remakes the app icons from the elephant, and rewrites `art.js`.
+To change or add one, edit `render.py` and run `tools/make-art.sh name` (or with no name for all of them).
+Needs Blender (flatpak) and Python with Pillow.
+
 ## Voice clips
 
-`tools/make-audio.sh` makes the clips with Kokoro, a computer voice that may be used in paid apps.
-Each clip is played to a speech recognizer; a clip that is not understood is made again, and left out if it
-still fails. For a missing clip the app uses the phone's own voice. Needs `podman` and `ffmpeg`.
+`tools/make-audio.sh` makes the clips with Chatterbox-Turbo (by Resemble AI, MIT license), a computer voice
+that may be used in paid apps. Each clip is played to a speech recognizer; a clip that is not understood is
+made again (up to five takes), then tried with the older Kokoro voice, and left out if it still fails. For a
+missing clip the app uses the phone's own voice. `tools/make-audio.sh all` makes every clip again (about two
+hours; if it is stopped, run it again and it carries on). Needs `podman` and `ffmpeg`.
