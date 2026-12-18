@@ -1,9 +1,9 @@
 // Lets the app work offline once it has been opened. Bump VERSION after changing files.
-const VERSION = "v7";
+const VERSION = "v8";
 // Pictures and voice clips never change once made, so they are kept in their own cache
 // that is not thrown away when the app is updated.
 const MEDIA = "media-1";
-const FILES = ["./", "index.html", "style.css", "app.js", "pictures.js", "course/en.js", "lang/lo.js", "audio/clips.js", "manifest.json", "icon.svg", "icons/icon-192.png"];
+const FILES = ["./", "index.html", "style.css", "app.js", "pictures.js", "art.js", "course/en.js", "lang/lo.js", "audio/clips.js", "manifest.json", "icon.svg", "icons/icon-192.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES))));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION && k !== MEDIA).map(k => caches.delete(k))))));
 

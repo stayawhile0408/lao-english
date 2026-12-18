@@ -13,7 +13,7 @@ def pic_id(e):
     return "-".join(f"{ord(c):x}" for c in e)
 
 found = set()
-for name in ("course/en.js", "app.js", "pictures.js", "check.html"):
+for name in ("course/en.js", "app.js", "pictures.js", "art.js", "check.html"):
     if not os.path.exists(os.path.join(root, name)): continue
     text = open(os.path.join(root, name), encoding="utf-8").read()
     # every "quoted" piece that has no plain letters or digits in it and no Lao: those are the emoji

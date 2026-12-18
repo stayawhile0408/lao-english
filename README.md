@@ -13,6 +13,7 @@ It is a plain web page with no build step: open `index.html` through any web ser
 | `lang/lo.js` | The Lao language pack: the Lao for every line of the course and for the app's own buttons. |
 | `app.js` | The app: screens, lessons, review, games, stars. |
 | `pictures.js` | The drawn family scenes, the mascot, and the code that shows pictures. |
+| `art.js` | Drawn pictures for words an emoji cannot show well: body parts, in/on/under, opposites, amounts. Used in the course as `"art:arm"`. |
 | `pics/` | One picture file per emoji the course uses (Twemoji, CC-BY 4.0). |
 | `audio/` | One voice clip per English word, phrase and conversation line. |
 | `check.html` | A page where a native speaker can check and correct every translation. |

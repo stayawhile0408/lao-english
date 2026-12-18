@@ -75,16 +75,20 @@ function picId(e) {
 function emo(e) {
   return `<img class="emo" src="pics/${picId(e)}.svg" alt="${e}" draggable="false" onerror="this.outerHTML=this.alt">`;
 }
-// Small drawings for things that have no emoji. Use them in the course as "art:table".
-const ART = {
-  table: `<rect x="17" y="44" width="9" height="42" rx="3" fill="#8d4f17"/><rect x="74" y="44" width="9" height="42" rx="3" fill="#8d4f17"/>
-    <rect x="14" y="44" width="72" height="9" fill="#9c5a1c"/><rect x="6" y="32" width="88" height="14" rx="5" fill="#c97b2c"/>`,
-};
+// A drawing from art.js, used in the course as "art:table". Each one is made once and then remembered.
+const artMade = {};
+function art(name) {
+  if (!(name in artMade)) {
+    const a = typeof ART !== "undefined" && ART[name] ? ART[name]() : "", w = a.w || 100;
+    artMade[name] = `<svg class="drawn" viewBox="0 0 ${w} 100" style="width:${w / 100}em;height:1em" role="img" aria-hidden="true">${a.svg || a}</svg>`;
+  }
+  return artMade[name];
+}
 // pic("🐶") is an emoji picture, pic("#12") is big text, pic("scene:man*,boy") is a drawn family scene.
 function pic(p) {
   if (p.startsWith("scene:")) return scene(...p.slice(6).split(","));
   if (p[0] === "#") return `<span class="glyph">${p.slice(1)}</span>`;
-  if (p.startsWith("art:")) return `<svg class="drawn" viewBox="0 0 100 100" style="width:1em;height:1em" role="img" aria-hidden="true">${ART[p.slice(4)] || ""}</svg>`;
+  if (p.startsWith("art:")) return art(p.slice(4));
   return emo(p);
 }
 
