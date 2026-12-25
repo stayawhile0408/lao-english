@@ -698,8 +698,11 @@ function playTalk(l, o) {
   const lines = l.items;
   let shown = 0;
   const draw = () => {
+    // Nong Chang says what to do; the top bar shows how far the conversation is. His bubble only opens the first time,
+    // not again for every line.
     view(`
-      ${topBar(bi("listenTalk"), starPill())}
+      ${topBar(bar(shown + 1, lines.length), starPill())}
+      <div class="prompt">${teach("listenTalk").replace('class="teach"', `class="teach ${shown ? "still" : ""}"`)}</div>
       <div class="chat">${lines.slice(0, shown + 1).map((ln, k) => `
         <button class="bubble ${ln.who === "B" ? "me" : ""} ${k === shown ? "new" : ""}" data-a="line" data-k="${k}">
           <span class="who">${emo(ln.who === "B" ? "👧" : "🧑")}</span>

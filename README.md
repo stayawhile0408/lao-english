@@ -113,7 +113,7 @@ answer what the learner did: he cheers and says "Correct!" for a right answer, a
 cheeks for a wrong one ("Try again" where there is a second try). The practice games have him too (balloons,
 speed round, sorting, Find It, memory match, speaking, role play): each calls `teach()` for its hint and
 `mood()` when an answer comes. In the speed round only his face changes, because there is no time to read
-new words. On short screens the cards give up a little height for him ("Short screens" in `style.css`).
+new words. The screen where a conversation is first listened to (`playTalk()`) has him as well. On short screens the cards give up a little height for him ("Short screens" in `style.css`).
 
 **The jungle.** Four pictures lie behind every screen (`.jungle` in `index.html` and `style.css`): far hills,
 palms and tree tops along the bottom (`bg-far`, which repeats sideways), bamboo and big leaves in the bottom
