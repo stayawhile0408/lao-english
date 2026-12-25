@@ -75,8 +75,9 @@ with soft light, so all of them take about a minute each on a slow PC (well over
 and a few minutes on a fast one. `glow.py` names any picture that touches the edge of its frame.
 
 **Nong Chang, the teacher.** The mascot is the elephant standing up like a person, in a red jumper and round
-glasses (`teacher()` in `render.py`). There are six pictures: `mascot` (pointing with a stick, a book under
-the arm), `mascot-cheer`, `mascot-wave`, `mascot-head`, and `mascot-write` and `mascot-erase` (seen from
+glasses (`teacher()` in `render.py`). There are seven pictures: `mascot` (pointing with a stick, a book under
+the arm), `mascot-cheer`, `mascot-wave`, `mascot-oops` (hands on his cheeks, for a wrong answer),
+`mascot-head`, and `mascot-write` and `mascot-erase` (seen from
 behind, his trunk held up with a piece of chalk or the board eraser in it). In the app, `mascot()`,
 `mascot("cheer")` and so on in `pictures.js` show them.
 
@@ -93,6 +94,12 @@ He writes with his trunk and not with a hand for a reason: the trunk is above th
 reach both ends of the board without stepping off the side of a phone screen. If the two pictures are ever
 rendered again with a different camera, two numbers in `style.css` must be measured again: `--chalk-x` (where
 the chalk is in him, sideways) and the `1.305` (how much bigger those two pictures are than the others).
+
+**The teacher asks the questions.** On every question of a lesson, quiz or review he stands beside the
+question and asks it in a speech bubble (`teach()` in `app.js`, `.teach` in `style.css`). `mood()` makes him
+answer what the learner did: he cheers and says "Correct!" for a right answer, and puts his hands on his
+cheeks for a wrong one ("Try again" where there is a second try). The practice games (balloons, sorting,
+Find It and so on) do not have him.
 
 **The jungle.** Four pictures lie behind every screen (`.jungle` in `index.html` and `style.css`): far hills,
 palms and tree tops along the bottom (`bg-far`, which repeats sideways), bamboo and big leaves in the bottom

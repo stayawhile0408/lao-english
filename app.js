@@ -656,7 +656,7 @@ function choice(c, q, done) {
       if (answered) return; answered = true;
       const ok = !!q.opts[+el.dataset.k].ok;
       if (q.w) mark(q.w, ok);
-      beep(ok); say(q.say);
+      beep(ok); say(q.say); mood(ok, ok ? "correct" : "");
       if (q.after) q.after(ok);
       if (!ok) el.classList.add("bad");
       $app.querySelectorAll(".choice")[q.opts.findIndex(x => x.ok)].classList.add("good");
@@ -666,6 +666,19 @@ function choice(c, q, done) {
   if (q.auto) say(q.auto);
 }
 const cardBox = inner => `<div class="card">${inner}</div>`;
+// Nong Chang on the question screens: he stands beside the question and asks it in a speech bubble.
+// k: which question (a name from COURSE.ui). more: what else goes in the bubble (the listen buttons).
+const teach = (k, more = "") => `<div class="teach"><span class="tch" aria-hidden="true">${mascot()}${mascot("cheer")}${mascot("oops")}</span><div class="says"><div class="q">${bi(k)}</div>${more}</div></div>`;
+// His answer to what the learner did: mood(true) he cheers, mood(false) "oh!" with his hands on his cheeks, mood() he asks again.
+// k: other words for the bubble, such as "correct" or "tryAgain" (the bubble keeps its size, so nothing below it moves).
+function mood(ok, k) {
+  const t = $app.querySelector(".teach");
+  if (!t) return;
+  const says = t.querySelector(".says"), q = t.querySelector(".q");
+  if (ok === undefined) delete t.dataset.mood; else t.dataset.mood = ok ? "yes" : "no";
+  if (q.dataset.was === undefined) { q.dataset.was = q.innerHTML; says.style.minHeight = says.offsetHeight + "px"; }
+  q.innerHTML = k ? bi(k) : q.dataset.was;
+}
 
 // Fill the gap. Small grammar words come in sets: one is right, the others in its set are the wrong answers.
 const GAPS = [["am", "is", "are"], ["do", "does"], ["have", "has"], ["a", "an"], ["I", "my", "me"], ["he", "his", "him"], ["she", "her"],
@@ -699,44 +712,44 @@ const ASK = {
   // hear it, pick the picture (for a phrase: pick the meaning)
   listen(st, c, done) {
     const w = st.w, ph = w.kind === "phrase";
-    choice(c, { w, say: w.en, auto: w.en, one: ph, prompt: bi("listenPick") + SPEAK,
+    choice(c, { w, say: w.en, auto: w.en, one: ph, prompt: teach("listenPick", SPEAK),
       opts: optionsFor(w).map(o => ({ ok: o === w, html: ph ? tr(T(o)) : `<span class="big">${pic(o.pic)}</span>${tr(T(o))}` })) }, done);
   },
   // see the picture and the meaning, pick the English
   read(st, c, done) {
     const w = st.w;
-    choice(c, { w, say: w.en, prompt: cardBox(`<div class="pic">${pic(w.pic)}</div>${tr(T(w))}`) + bi("whichEn"),
+    choice(c, { w, say: w.en, prompt: cardBox(`<div class="pic">${pic(w.pic)}</div>${tr(T(w))}`) + teach("whichEn"),
       opts: optionsFor(w).map(o => ({ ok: o === w, html: `<b>${esc(o.en)}</b>` })) }, done);
   },
   // see and hear the English, pick the meaning
   meaning(st, c, done) {
     const w = st.w, ph = w.kind === "phrase";
-    choice(c, { w, say: w.en, auto: w.en, one: ph, prompt: cardBox(`<div class="word ${ph ? "sentence" : ""}">${esc(w.en)}</div>${SPEAK}`) + bi("whichLo"),
+    choice(c, { w, say: w.en, auto: w.en, one: ph, prompt: cardBox(`<div class="word ${ph ? "sentence" : ""}">${esc(w.en)}</div>${SPEAK}`) + teach("whichLo"),
       opts: optionsFor(w).map(o => ({ ok: o === w, html: tr(T(o)) })) }, done);
   },
   // hear a letter's name, pick the letter
   letter(st, c, done) {
     const w = st.w, name = w.letter.toUpperCase();
-    choice(c, { w, say: name, auto: name, prompt: bi("listenPick") + SPEAK,
+    choice(c, { w, say: name, auto: name, prompt: teach("listenPick", SPEAK),
       opts: optionsFor(w).map(o => ({ ok: o === w, html: glyph(o) })) }, done);
   },
   // see a picture and hear its word, pick the letter it starts with
   first(st, c, done) {
     const w = st.w;
-    choice(c, { w, say: w.en, auto: w.en, prompt: cardBox(`<div class="pic">${pic(w.pic)}</div>${tr(T(w))}${SPEAK}`) + bi("firstLetter"),
+    choice(c, { w, say: w.en, auto: w.en, prompt: cardBox(`<div class="pic">${pic(w.pic)}</div>${tr(T(w))}${SPEAK}`) + teach("firstLetter"),
       opts: optionsFor(w).map(o => ({ ok: o === w, html: glyph(o) })) }, done);
   },
   // hear one of two words that sound alike, pick which
   pair(st, c, done) {
     const w = st.w;
-    choice(c, { w, say: w.en, auto: w.en, prompt: bi("listenPick") + SPEAK,
+    choice(c, { w, say: w.en, auto: w.en, prompt: teach("listenPick", SPEAK),
       opts: shuffle([w, w.twin]).map(o => ({ ok: o === w, html: `<span class="big">${pic(o.pic)}</span><b>${esc(o.en)}</b>${tr(T(o))}` })) }, done);
   },
   // in a conversation: hear what the other person says, pick the answer
   reply(st, c, done) {
     const wrong = pick(st.lines.filter(x => x !== st.w && x !== st.prev && x.en !== st.w.en), 2);
     choice(c, { say: st.w.en, auto: st.prev.en, one: true,
-      prompt: `<div class="chat"><div class="bubble"><span class="who">${emo("🧑")}</span><span class="said"><b>${esc(st.prev.en)}</b>${tr(T(st.prev))}</span></div></div>${SPEAK}${bi("whatSay")}`,
+      prompt: `<div class="chat"><div class="bubble"><span class="who">${emo("🧑")}</span><span class="said"><b>${esc(st.prev.en)}</b>${tr(T(st.prev))}</span></div></div>${teach("whatSay", SPEAK)}`,
       opts: shuffle([st.w, ...wrong]).map(o => ({ ok: o === st.w, html: `<b>${esc(o.en)}</b>` })) }, done);
   },
   // a sentence with one word missing, pick the word. The sentence is only spoken after the answer.
@@ -744,7 +757,7 @@ const ASK = {
     const w = st.w, g = gapOf(w);
     choice(c, { w, say: w.en, cls: g.opts.length === 3 ? "three" : "",
       prompt: cardBox(`<div class="pic sm">${pic(w.pic)}</div>
-        <div class="word sentence">${esc(g.before)} <span class="blank">&nbsp;</span>${esc(g.tail)} ${esc(g.after)}</div>${tr(T(w))}`) + bi("gapHint"),
+        <div class="word sentence">${esc(g.before)} <span class="blank">&nbsp;</span>${esc(g.tail)} ${esc(g.after)}</div>${tr(T(w))}`) + teach("gapHint"),
       opts: g.opts.map(o => ({ ok: o === g.answer, html: `<b>${esc(o)}</b>` })),
       after: () => { const b = $app.querySelector(".blank"); b.textContent = g.answer; b.classList.add("filled"); } }, done);
   },
@@ -761,7 +774,7 @@ const ASK = {
     view(`
       ${c.head}
       <div class="card"><div class="pic">${pic(w.pic)}</div>${tr(T(w))}${SPEAK}</div>
-      ${bi("tapLetters", "prompt")}
+      <div class="prompt">${teach("tapLetters")}</div>
       <div class="slots" data-a="undo"></div>
       <div class="tiles">${tiles.map((l, k) => `<button class="letter" data-a="tap" data-k="${k}">${l}</button>`).join("")}</div>
       <button class="wide blue" data-a="undo">⌫</button>`, {
@@ -771,14 +784,15 @@ const ASK = {
       tap: el => {
         const k = +el.dataset.k;
         if (over || typed.includes(k) || typed.length >= target.length) return;
+        if (!typed.length) mood();            // a new try: he asks again
         typed.push(k); paint(); sfx("tap");
         if (typed.length < target.length) return;
         const slots = $app.querySelector(".slots");
         if (typed.map(x => tiles[x]).join("") === target) {
-          over = true; mark(w, !misses); beep(true); say(w.en);
+          over = true; mark(w, !misses); beep(true); say(w.en); mood(true, "correct");
           slots.classList.add("good"); later(() => done(!misses), 1200);
         } else {
-          beep(false); misses++; slots.classList.add("bad");
+          beep(false); misses++; slots.classList.add("bad"); mood(false, misses < 2 ? "tryAgain" : "");
           if (misses >= 2) {
             // two misses: show the answer, then move on
             over = true; mark(w, false);
@@ -806,7 +820,7 @@ const ASK = {
     view(`
       ${c.head}
       <div class="card"><div class="pic">${pic(w.pic)}</div>${tr(T(w))}${SPEAK}</div>
-      ${bi("tapWords", "prompt")}
+      <div class="prompt">${teach("tapWords")}</div>
       <div class="slots"></div>
       <div class="tiles">${tiles.map((x, k) => `<button class="letter" data-a="tap" data-k="${k}">${esc(x.t)}</button>`).join("")}</div>`, {
       back: c.back,
@@ -815,14 +829,15 @@ const ASK = {
       tap: el => {
         const k = +el.dataset.k;
         if (over || typed.includes(k)) return;
+        if (!typed.length) mood();            // a new try: he asks again
         typed.push(k); paint(); sfx("tap");
         if (typed.length < target.length) return;
         const slots = $app.querySelector(".slots");
         if (typed.map(x => tiles[x].t).join(" ") === target.join(" ")) {
-          over = true; mark(w, !misses); beep(true); say(w.en);
+          over = true; mark(w, !misses); beep(true); say(w.en); mood(true, "correct");
           slots.classList.add("good"); later(() => done(!misses), 1000 + 60 * w.en.length);
         } else {
-          beep(false); misses++; slots.classList.add("bad");
+          beep(false); misses++; slots.classList.add("bad"); mood(false, misses < 2 ? "tryAgain" : "");
           if (misses >= 2) {
             over = true; mark(w, false);
             later(() => {

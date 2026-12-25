@@ -504,7 +504,7 @@ def road(x, w, lit):
     if w > .8:
         for y in (-1.3, -.45, .4, 1.25): block((x, y, .03), (.07, .42, .012), 0, "#ffffff", lit)
 TRUNK_UP = [(0, -.82, -.08), (0, -1.22, .25), (.2, -1.3, .85), (.3, -1.12, 1.4), (.1, -.95, 1.8)]      # the trunk held up over the head (to write on the board)
-def elephant(lit=1, glasses=False, trunk_up=False):
+def elephant(lit=1, glasses=False, trunk_up=False, oh=False):
     """Nong Chang, the app's own elephant (just the head)."""
     c, c2, ear = "#8ecae6", "#5fa8d3", "#ffc8dd"
     for s in (-1, 1):
@@ -520,7 +520,8 @@ def elephant(lit=1, glasses=False, trunk_up=False):
         ball((s * .44 + .05, -.9, .19), .045, "#ffffff", lit, rough=.2)
         ball((s * .66, -.62, -.22), .17, "#ffafcc", lit, scale=(1, .3, .7))
     ts = [rad(a) for a in range(215, 330, 15)]
-    line([(.42 + .15 * math.cos(t), -.86, -.42 + .1 * math.sin(t)) for t in ts], .028, "#023047", lit)
+    if oh: ball((.42, -.87, -.46), .085, "#023047", lit, scale=(1, .4, 1.25), rough=.3)        # a small round mouth: "oh!"
+    else: line([(.42 + .15 * math.cos(t), -.86, -.42 + .1 * math.sin(t)) for t in ts], .028, "#023047", lit)
     if glasses:
         for s in (-1, 1):
             bpy.ops.mesh.primitive_torus_add(major_radius=.25, minor_radius=.03, major_segments=64, minor_segments=16,
@@ -531,6 +532,7 @@ def elephant(lit=1, glasses=False, trunk_up=False):
 def teacher(pose="teach", lit=1):
     """Nong Chang the teacher: the elephant standing up like a person, in a red jumper and round glasses.
     pose: "teach" (a pointer in one hand, a book in the other), "cheer" (both arms up), "wave",
+    "oops" (hands on his cheeks and a round mouth, for a wrong answer: surprised, not cross),
     or "write" and "erase": his trunk held up over his head with a piece of chalk or the board eraser in it.
     Those two are shown from behind in the lessons, where he stands at the chalkboard, so he also has a tail.
     (The trunk and not an arm, because it puts the chalk above the middle of him: he can then reach both ends
@@ -581,6 +583,9 @@ def teacher(pose="teach", lit=1):
             block(tip + Vector((0, -.12, .27)), (.7, .12, .42), .035, "#46566b", lit, rough=.95)
         line([(0, by + .6, -2.05), (.1, by + .9, -2.2), (.3, by + 1.05, -2.0)], .06, c, lit, radii=[1.2, 1, .8])                         # the tail
         ball((.33, by + 1.08, -1.95), .11, "#5fa8d3", lit)
+    elif pose == "oops":                                                # both hands up to his cheeks
+        arm(1, (.95, -.6, -.5))
+        arm(-1, (-.95, -.6, -.5))
     elif pose == "cheer":
         arm(1, (1.16, -.12, -.52))
         arm(-1, (-1.16, -.12, -.52))
@@ -588,7 +593,7 @@ def teacher(pose="teach", lit=1):
     else:
         arm(1, (1.2, -.2, -.6))
         arm(-1, (-.98, 0, -1.72))
-    elephant(lit, glasses=True, trunk_up=pose in ("write", "erase"))
+    elephant(lit, glasses=True, trunk_up=pose in ("write", "erase"), oh=pose == "oops")
 
 # ---------- the pictures ----------
 P, GROUND = {}, {}
@@ -698,6 +703,7 @@ TEACHER = dict(width=4.75, up=5, around=-8, ground=-2.99)
 pic("mascot", (.28, 0, -.95), **TEACHER)(lambda: teacher("teach"))
 pic("mascot-cheer", (0, 0, -.92), **TEACHER)(lambda: teacher("cheer"))
 pic("mascot-wave", (0, 0, -.95), **TEACHER)(lambda: teacher("wave"))
+pic("mascot-oops", (0, 0, -.95), **TEACHER)(lambda: teacher("oops"))
 # From behind, at the chalkboard. These two pictures are taller (the trunk is up), with the floor at the same place:
 # 6.2 across instead of 4.75, so the app shows them 6.2 / 4.75 = 1.305 times as big (style.css, ".teacher").
 BOARD = dict(center=(0, 0, -.225), width=6.2, up=5, around=-8, ground=-2.99)
