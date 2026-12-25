@@ -182,13 +182,23 @@ const SFX = {
     note(150, 0, "wood", .35);
   },
   prize: () => [1047, 1319, 1568, 2093, 2637].forEach((f, i) => note(f, .9 + i * .07, "bell", .12)),   // new sticker or level
+  chalk: (ms = 600) => { for (let k = 0; k < Math.max(2, Math.round(ms / 125)); k++) hiss(.03 + k * .12 + Math.random() * .03, .075, 3200, .2); },   // chalk tapping along the board, for ms milliseconds
+  wipe: (ms = 400) => hiss(0, Math.max(.15, ms / 1000), 700, .16),                               // the eraser going over the board
 };
-function sfx(name) {
+// A short rushing sound: noise through a filter. freq: how high it sounds.
+function hiss(at, long, freq, loud) {
+  const n = actx.sampleRate * long | 0, buf = actx.createBuffer(1, n, actx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / n) ** 1.5;
+  const src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+  src.buffer = buf; f.type = "bandpass"; f.frequency.value = freq; f.Q.value = .8; g.gain.value = loud;
+  src.connect(f).connect(g).connect(actx.destination); src.start(actx.currentTime + at);
+}
+function sfx(name, how) {
   if (!S.sound) return;
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
     if (actx.state === "suspended") actx.resume();
-    SFX[name]();
+    SFX[name](how);
   } catch {}
 }
 function beep(good) { sfx(good ? "right" : "wrong"); }
@@ -459,10 +469,10 @@ function runSteps(steps, o) {
 function cardOf(w) {
   if (w.kind === "letter") return { say: [w.letter.toUpperCase(), w.en], items: [w], html: `
     <div class="pic">${glyph(w)}</div>
-    <div class="word small">${pic(w.pic)} <u>${esc(w.en[0])}</u>${esc(w.en.slice(1))}</div>
+    <div class="word small">${pic(w.pic)} <span class="ch"><u>${esc(w.en[0])}</u>${esc(w.en.slice(1))}</span></div>
     ${tr(T(w))}${SPEAK}` };
   return { say: w.en, items: [w], html: `
-    <div class="pic">${pic(w.pic)}</div>
+    <div class="pic ${w.pic[0] === "#" ? "" : "photo"}">${pic(w.pic)}</div>
     <div class="word ${w.kind === "phrase" ? "sentence" : ""}">${esc(w.en)}</div>
     ${tr(T(w))}${SPEAK}` };
 }
@@ -473,45 +483,117 @@ function pairCard(pair) {
     <div class="pair">${pair.map(w => `<button class="half" data-a="hear" data-v="${esc(w.en)}">
       <span class="pic">${pic(w.pic)}</span><b class="word small">${esc(w.en)}</b>${tr(T(w))}</button>`).join("")}</div>` };
 }
-// A stack of flash cards. data-pos says where each card sits: 0 = on top, 1 and 2 = peeking out behind, 3 = hidden.
-// Next sends the top card behind the stack; Back brings the last one forward again.
+// The chalkboard. Nong Chang the teacher stands at it: he writes each card on the board, and for the next
+// one he wipes the board and writes again (Back does the same with the card before).
+// All the cards lie on the board at once, so it is as tall as the tallest one; data-pos="0" marks the one that shows.
+// How it looks is in style.css (".board"); data-act on the board says what he is doing: "erase", "write",
+// "aside" (stepping back to his place) or nothing (he faces us).
+const WIPE = 400, WRITE = 640, ASIDE = 420;      // his speed, as milliseconds for the whole width of the board: wiping, writing, and stepping back to his place
 function deck(o) {
-  const n = o.cards.length;
-  let i = 0;
+  const n = o.cards.length, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let i = 0, moves = [];
   view(`
     ${topBar(bar(1, n), starPill())}
-    <div class="deck">${o.cards.map((c, k) => `<div class="card fc" data-k="${k}">${c.html}</div>`).join("")}</div>
+    <div class="board">
+      <div class="deck">${o.cards.map((c, k) => `<div class="card fc" data-k="${k}" data-pos="3">${c.html}</div>`).join("")}</div>
+      <div class="tray" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="teacher" aria-hidden="true"><span>${mascot()}${mascot("write")}${mascot("erase")}<b class="dust"></b></span></div>
+    </div>
     <div class="row">
       <button class="wide blue" data-a="prev">${LEFT}</button>
       <button class="wide" data-a="next"></button>
     </div>`, {
     back: o.back,
     hear: el => say(el.dataset.v || o.cards[i].say), slow: () => say(o.cards[i].say, true),
-    prev: () => { if (i) { i--; place(); animate(i, "from-back"); } },
+    prev: () => { if (i) go(i - 1); },
     next: () => {
       const p = me();
       for (const w of o.cards[i].items) if (!(w.key in p.words)) p.words[w.key] = 0;
       save();
       if (i === n - 1) return o.done();
-      animate(i, "to-back"); i++; place();
+      go(i + 1);
     },
   });
-  const cards = [...$app.querySelectorAll(".fc")];
-  function animate(k, cls) {
-    const el = cards[k];
-    el.classList.remove("to-back", "from-back");
-    void el.offsetWidth; // restart the animation if it was already running
-    el.classList.add(cls);
-    el.addEventListener("animationend", () => el.classList.remove(cls), { once: true });
+  const g = gen;      // (if the person has left this screen meanwhile, gen has moved on and he stops)
+  const board = $app.querySelector(".board"), teacher = board.querySelector(".teacher"), dust = board.querySelector(".dust"), cards = [...board.querySelectorAll(".fc")];
+  const shown = () => cards.find(el => el.dataset.pos === "0");
+  // "How far": 0 = he stands at the right and the whole card shows, 1 = he is at the left end and the board is empty.
+  const walk = far => `translateX(${-100 * far}%)`;
+  const far = () => teacher.offsetWidth ? Math.min(1, Math.max(0, -new DOMMatrix(getComputedStyle(teacher).transform).m41 / teacher.offsetWidth)) : 0;
+  // Each thing on the card changes as his hand passes it. knots: a list of [how far, value] that says what it looks like when;
+  // this turns that into the steps for going from one "how far" to another.
+  function steps(knots, from, to, look) {
+    const mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
+    const at = f => {
+      if (f <= knots[0][0]) return knots[0][1];
+      for (let k = 1; k < knots.length; k++) if (f <= knots[k][0]) return mix(knots[k - 1][1], knots[k][1], (f - knots[k - 1][0]) / (knots[k][0] - knots[k - 1][0]));
+      return knots[knots.length - 1][1];
+    };
+    const stops = [0, ...knots.map(k => (k[0] - from) / (to - from)).filter(t => t > 0 && t < 1), 1].sort((a, b) => a - b);
+    return stops.map(t => ({ offset: t, ...look(at(from + (to - from) * t)) }));
   }
-  function place() {
-    cards.forEach((el, k) => { el.dataset.pos = k < i ? 3 : Math.min(k - i, 3); });
+  // The things on a card. For each: "from" and "to" are how far he is when the chalk reaches its right end and its left end.
+  // A picture is stuck on (or plucked off) as the chalk passes its middle; writing is there up to the chalk and not beyond.
+  function parts(card) {
+    const box = card.getBoundingClientRect(), gap = (box.width - teacher.offsetWidth) / 2;       // the chalk stops this far from each side (see .teacher in style.css)
+    const farAt = x => Math.min(1, Math.max(0, (box.right - gap - x) / (box.width - 2 * gap)));   // how far he is when the chalk is at x
+    return [...card.querySelectorAll(":scope > :not(.photo):not(.pair):not(.speak), .photo, .half")].map(el => {      // (the listen buttons stay: they are the same on every card)
+      const r = el.getBoundingClientRect();
+      if (el.matches(".photo, .half")) {
+        const lo = Math.min(.76, Math.max(0, farAt((r.left + r.right) / 2) - .12));
+        return { el, from: lo, to: lo + .24, knots: [[lo, [1, 1]], [lo + .09, [1.07, 1]], [lo + .15, [.85, 1]], [lo + .24, [.4, 0]]], look: v => ({ scale: v[0], opacity: v[1] }) };
+      }
+      const ink = document.createRange();          // where the writing itself begins and ends (the box around it is wider)
+      ink.selectNodeContents(el);
+      const inkBox = ink.getBoundingClientRect(), a = farAt(r.right), b = Math.max(a + .01, farAt(r.left));
+      return { el, from: inkBox.width ? farAt(inkBox.right) : 1, to: inkBox.width ? Math.min(1, farAt(inkBox.left) + .04) : 0,
+        knots: [[a, [0]], [b, [r.width]]], look: v => ({ clipPath: `inset(0 ${v[0]}px 0 0)` }) };
+    });
+  }
+  const span = card => { const ps = parts(card); return [Math.min(1, ...ps.map(p => p.from)), Math.max(.3, ...ps.map(p => p.to))]; };   // where the things on a card begin and end
+  // He goes on from wherever he is right now, so tapping again while he is busy never makes him jump.
+  function sweep(to, whole, easing, then, from = far()) {
+    const how = { duration: Math.max(60, whole * Math.min(.8, Math.abs(to - from))), easing, fill: "both" }, card = shown();   // (a long sentence gets no more time than four fifths of the board: he hurries a little)
+    moves.forEach(m => m.cancel());
+    moves = [teacher.animate({ transform: [walk(from), walk(to)] }, how)];
+    if (card && from !== to) {
+      for (const p of parts(card)) moves.push(p.el.animate(steps(p.knots, from, to, p.look), how));
+      if (board.dataset.act === "erase") { const at = span(card)[0]; moves.push(dust.animate(steps([[at - .03, [0]], [at + .03, [1]]], from, to, v => ({ opacity: v[0] })), how)); }   // dust only where there is something to wipe
+    }
+    moves[0].onfinish = () => { if (g === gen) then(); };
+    return how.duration;
+  }
+  // He wipes only as far as there is something on the board (or as far as the next card will need).
+  function wipe(turn) {
+    board.dataset.act = "erase";
+    sfx("wipe", sweep(turn, WIPE, "cubic-bezier(.35, .1, .75, .75)", write));       // slow start, quick at the turn
+  }
+  function write(from) {
+    cards.forEach((el, k) => { el.dataset.pos = k === i ? 0 : 3; });
+    if (still) return say(o.cards[i].say);
+    board.dataset.act = "write";
+    const all = Math.min(from === undefined ? far() : from, span(shown())[0]);     // here everything is written
+    sfx("chalk", sweep(all, WRITE, "cubic-bezier(.25, .25, .5, 1)", () => {
+      say(o.cards[i].say);                 // the last letter is on the board: he says it, and steps back to his place
+      board.dataset.act = "aside";
+      sweep(0, ASIDE, "cubic-bezier(.4, 0, .4, 1)", () => {
+        moves.forEach(m => m.cancel()); moves = [];
+        board.dataset.act = "";            // he turns round to us
+      });
+    }, from));
+  }
+  function go(k) {
+    const old = shown();
+    i = k;
     $app.querySelector(".top .title").innerHTML = bar(i + 1, n);
     $app.querySelector("[data-a=prev]").disabled = !i;
     $app.querySelector("[data-a=next]").innerHTML = i < n - 1 ? RIGHT : bi("done");
-    say(o.cards[i].say);
+    if (still) return write();             // less movement asked for: he stays where he is, the new card fades in
+    const turn = Math.max(old ? span(old)[1] : 0, span(cards[i])[1]);
+    if (old) wipe(turn);
+    else write(turn);                      // the very first card: the board is still empty, so he starts by writing
   }
-  place();
+  go(0);
 }
 
 // A conversation: the lines appear one at a time, like a chat. Tap a line to hear it again.

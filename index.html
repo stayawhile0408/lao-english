@@ -21,6 +21,13 @@
 <body>
   <!-- The jungle behind everything: far hills along the bottom, plants in the corners (style.css, ".jungle") -->
   <div class="jungle" aria-hidden="true"><i class="far"></i><i class="vines"></i><i class="vines two"></i><i class="left"></i><i class="right"></i></div>
+  <!-- What makes the writing on the lesson chalkboard look like chalk: slightly rough, with tiny gaps (style.css, ".fc .word") -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="chalk" x="-4%" y="-8%" width="108%" height="116%">
+    <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="4" result="grain"/>
+    <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -2.2 0 0 0 2.15" result="gaps"/>
+    <feComposite in="SourceGraphic" in2="gaps" operator="in" result="dusty"/>
+    <feDisplacementMap in="dusty" in2="grain" scale="1.6" xChannelSelector="R" yChannelSelector="G"/>
+  </filter></svg>
   <div id="app"></div>
   <canvas id="confetti"></canvas>
   <script src="pictures.js"></script>

@@ -503,7 +503,8 @@ def road(x, w, lit):
     block((x, 0, 0), (w, 3.4, .05), .01, "#5c677d", lit)
     if w > .8:
         for y in (-1.3, -.45, .4, 1.25): block((x, y, .03), (.07, .42, .012), 0, "#ffffff", lit)
-def elephant(lit=1, glasses=False):
+TRUNK_UP = [(0, -.82, -.08), (0, -1.22, .25), (.2, -1.3, .85), (.3, -1.12, 1.4), (.1, -.95, 1.8)]      # the trunk held up over the head (to write on the board)
+def elephant(lit=1, glasses=False, trunk_up=False):
     """Nong Chang, the app's own elephant (just the head)."""
     c, c2, ear = "#8ecae6", "#5fa8d3", "#ffc8dd"
     for s in (-1, 1):
@@ -512,7 +513,8 @@ def elephant(lit=1, glasses=False):
     ball((0, 0, 0), 1, c, lit, scale=(1, .92, .95))
     line([(-.06, -.05, .92), (.0, -.1, 1.12), (.14, -.05, 1.02)], .03, c2, lit)
     pts = [(0, -.82, -.08), (0, -1.05, -.5), (0, -1.02, -1.0), (.12, -.92, -1.32), (.42, -.9, -1.38), (.6, -.92, -1.16)]
-    line(pts, .27, c, lit, radii=[1.05, 1, .95, .86, .78, .7])
+    if trunk_up: line(TRUNK_UP, .27, c, lit, radii=[1.05, 1, .92, .84, .76])
+    else: line(pts, .27, c, lit, radii=[1.05, 1, .95, .86, .78, .7])
     for s in (-1, 1):
         ball((s * .44, -.83, .12), .135, "#023047", lit, scale=(1, .5, 1.15), rough=.2)
         ball((s * .44 + .05, -.9, .19), .045, "#ffffff", lit, rough=.2)
@@ -528,7 +530,11 @@ def elephant(lit=1, glasses=False):
 
 def teacher(pose="teach", lit=1):
     """Nong Chang the teacher: the elephant standing up like a person, in a red jumper and round glasses.
-    pose: "teach" (a pointer in one hand, a book in the other), "cheer" (both arms up) or "wave"."""
+    pose: "teach" (a pointer in one hand, a book in the other), "cheer" (both arms up), "wave",
+    or "write" and "erase": his trunk held up over his head with a piece of chalk or the board eraser in it.
+    Those two are shown from behind in the lessons, where he stands at the chalkboard, so he also has a tail.
+    (The trunk and not an arm, because it puts the chalk above the middle of him: he can then reach both ends
+    of the board without stepping off the side of a phone screen.)"""
     c, nail, jumper, band = "#8ecae6", "#eef8fe", PINK, YELLOW        # red shows up on the yellow Continue button; yellow did not
     by = .1                                                             # the body stands a little behind the face
     def ring(z, r, thick, color, squash=.86):
@@ -564,6 +570,17 @@ def teacher(pose="teach", lit=1):
             block((.01, 0, 0), (.55, .12, .76), .008, "#fff8e7", lit)
             block((.02, -.096, .12), (.34, .012, .2), .004, "#fff8e7", lit)     # the label on the cover
         group(book, (-.98, -.2, -1.58), 1, 0)
+    elif pose in ("write", "erase"):
+        arm(1, (.98, 0, -1.72))
+        arm(-1, (-.98, 0, -1.72))
+        tip = Vector(TRUNK_UP[-1])
+        d = (tip - Vector(TRUNK_UP[-2])).normalized()
+        if pose == "write": tube(tip + d * .05, tip + d * .62, .075, "#ffffff", lit, rough=.9)                # the chalk
+        else:
+            block(tip + Vector((0, .02, .27)), (.7, .16, .42), .035, WOOD, lit)                               # the eraser: wood, with felt underneath
+            block(tip + Vector((0, -.12, .27)), (.7, .12, .42), .035, "#46566b", lit, rough=.95)
+        line([(0, by + .6, -2.05), (.1, by + .9, -2.2), (.3, by + 1.05, -2.0)], .06, c, lit, radii=[1.2, 1, .8])                         # the tail
+        ball((.33, by + 1.08, -1.95), .11, "#5fa8d3", lit)
     elif pose == "cheer":
         arm(1, (1.16, -.12, -.52))
         arm(-1, (-1.16, -.12, -.52))
@@ -571,7 +588,7 @@ def teacher(pose="teach", lit=1):
     else:
         arm(1, (1.2, -.2, -.6))
         arm(-1, (-.98, 0, -1.72))
-    elephant(lit, glasses=True)
+    elephant(lit, glasses=True, trunk_up=pose in ("write", "erase"))
 
 # ---------- the pictures ----------
 P, GROUND = {}, {}
@@ -681,6 +698,11 @@ TEACHER = dict(width=4.75, up=5, around=-8, ground=-2.99)
 pic("mascot", (.28, 0, -.95), **TEACHER)(lambda: teacher("teach"))
 pic("mascot-cheer", (0, 0, -.92), **TEACHER)(lambda: teacher("cheer"))
 pic("mascot-wave", (0, 0, -.95), **TEACHER)(lambda: teacher("wave"))
+# From behind, at the chalkboard. These two pictures are taller (the trunk is up), with the floor at the same place:
+# 6.2 across instead of 4.75, so the app shows them 6.2 / 4.75 = 1.305 times as big (style.css, ".teacher").
+BOARD = dict(center=(0, 0, -.225), width=6.2, up=5, around=-8, ground=-2.99)
+pic("mascot-write", **BOARD)(lambda: group(lambda: teacher("write"), turn=180))
+pic("mascot-erase", **BOARD)(lambda: group(lambda: teacher("erase"), turn=180))
 pic("mascot-head", (0, -.3, -.25), 3.45)(lambda: elephant(1, glasses=True))        # for the app icon
 
 for name, make in P.items():

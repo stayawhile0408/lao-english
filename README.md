@@ -75,9 +75,24 @@ with soft light, so all of them take about a minute each on a slow PC (well over
 and a few minutes on a fast one. `glow.py` names any picture that touches the edge of its frame.
 
 **Nong Chang, the teacher.** The mascot is the elephant standing up like a person, in a red jumper and round
-glasses (`teacher()` in `render.py`). There are four pictures: `mascot` (pointing with a stick, a book under
-the arm), `mascot-cheer`, `mascot-wave` and `mascot-head`. In the app, `mascot()`, `mascot("cheer")`,
-`mascot("wave")` and `mascot("head")` in `pictures.js` show them.
+glasses (`teacher()` in `render.py`). There are six pictures: `mascot` (pointing with a stick, a book under
+the arm), `mascot-cheer`, `mascot-wave`, `mascot-head`, and `mascot-write` and `mascot-erase` (seen from
+behind, his trunk held up with a piece of chalk or the board eraser in it). In the app, `mascot()`,
+`mascot("cheer")` and so on in `pictures.js` show them.
+
+**The chalkboard.** The cards at the start of a lesson are written on a chalkboard by Nong Chang (`deck()` in
+`app.js`, `.board` in `style.css`). On Next he turns his back, wipes the board from right to left and writes
+the next card from left to right. The writing appears and disappears exactly under the chalk or the eraser in
+his trunk, and a picture is stuck on (or plucked off) as it passes. When the last letter is written the word
+is spoken, he steps back to his place at the right and turns round. He only walks as far as the writing goes,
+and a tap while he is busy makes him carry on from where he is. Phones set to "reduce motion" get a plain
+fade with the teacher standing still. The chalk look of the English words comes from the small `<svg>` filter
+in `index.html`.
+
+He writes with his trunk and not with a hand for a reason: the trunk is above the middle of him, so he can
+reach both ends of the board without stepping off the side of a phone screen. If the two pictures are ever
+rendered again with a different camera, two numbers in `style.css` must be measured again: `--chalk-x` (where
+the chalk is in him, sideways) and the `1.305` (how much bigger those two pictures are than the others).
 
 **The jungle.** Four pictures lie behind every screen (`.jungle` in `index.html` and `style.css`): far hills,
 palms and tree tops along the bottom (`bg-far`, which repeats sideways), bamboo and big leaves in the bottom
