@@ -110,8 +110,10 @@ pictures by name, and an old one would be shown in place of the new.
 **The teacher asks the questions.** On every question of a lesson, quiz or review he stands beside the
 question and asks it in a speech bubble (`teach()` in `app.js`, `.teach` in `style.css`). `mood()` makes him
 answer what the learner did: he cheers and says "Correct!" for a right answer, and puts his hands on his
-cheeks for a wrong one ("Try again" where there is a second try). The practice games (balloons, sorting,
-Find It and so on) do not have him.
+cheeks for a wrong one ("Try again" where there is a second try). The practice games have him too (balloons,
+speed round, sorting, Find It, memory match, speaking, role play): each calls `teach()` for its hint and
+`mood()` when an answer comes. In the speed round only his face changes, because there is no time to read
+new words. On short screens the cards give up a little height for him ("Short screens" in `style.css`).
 
 **The jungle.** Four pictures lie behind every screen (`.jungle` in `index.html` and `style.css`): far hills,
 palms and tree tops along the bottom (`bg-far`, which repeats sideways), bamboo and big leaves in the bottom

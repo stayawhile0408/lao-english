@@ -203,6 +203,8 @@ button { font: inherit; color: inherit; border: none; cursor: pointer; }
 .says .bi { position: relative; align-items: flex-start; text-align: left; }
 .says .speak { position: relative; justify-content: flex-start; margin: 8px 0 0; }
 .says .speak button { box-shadow: none; padding: 7px 16px; }
+.says .ask { justify-content: flex-start; margin-top: 6px; }      /* Find It: the word to find and its listen buttons */
+.says .ask .speak { margin: 0; }
 @media (prefers-reduced-motion: reduce) { .teach[data-mood="yes"] .tch .drawn:nth-child(2), .teach[data-mood="no"] .tch .drawn:nth-child(3) { animation: none; } }
 .choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .choice { background: var(--card); border-radius: 22px; padding: 14px 8px; box-shadow: var(--shadow); font-size: 22px; min-height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
@@ -441,7 +443,7 @@ h2 .bi, .bi.left { align-items: flex-start; text-align: left; }
 .points b { font-size: 64px; line-height: 1; color: var(--orange); }
 
 /* Sort it */
-.sortbox { min-height: 250px; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; }
+.sortbox { min-height: min(250px, 34vh); display: flex; align-items: center; justify-content: center; margin-bottom: 14px; }
 .sortcard { width: min(100%, 280px); margin: 0; padding: 16px; touch-action: none; cursor: grab; position: relative; z-index: 2; }
 .sortcard .pic { font-size: clamp(64px, 22vw, 96px); }
 .bins { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -465,6 +467,15 @@ h2 .bi, .bi.left { align-items: flex-start; text-align: left; }
 @keyframes found { 40% { transform: scale(1.35) rotate(-6deg); } 70% { transform: scale(1.2) rotate(5deg); } }
 .cap { min-height: 48px; margin-top: 10px; text-align: center; font-size: clamp(18px, 5.4vw, 24px); }
 .cap .emo, .cap .drawn { font-size: 1.3em; }
+
+/* Short screens (a small phone, or a phone's browser with its bars showing): the teacher takes some height in the games,
+   so the cards give a little back. The mic and the last row of memory cards then stay on the screen. */
+@media (max-height: 640px) {
+  .card:not(.fc) { padding: 14px; }
+  .card:not(.fc) > .pic { font-size: clamp(56px, 20vw, 110px); }
+  .mic { width: 96px; height: 96px; font-size: 46px; margin: 8px auto; }
+  .mcard { aspect-ratio: 1 / .9; }
+}
 
 /* ---------- less movement ----------
    For people who asked their phone for less movement (see also the jungle, the chalkboard, the teacher and the memory cards above):
