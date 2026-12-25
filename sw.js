@@ -1,5 +1,5 @@
 // Lets the app work offline once it has been opened. Bump VERSION after changing files.
-const VERSION = "v11";
+const VERSION = "v12";
 // Pictures and voice clips almost never change once made, so they are kept in their own cache
 // that is not thrown away when the app is updated. When they do all change (a new voice, a new
 // picture style), raise the number here and every phone fetches them again.

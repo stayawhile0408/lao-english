@@ -146,6 +146,14 @@ function say(texts, slow) {
   };
   next(0);
 }
+// Fetch a voice clip ahead of time, so that it starts at once when it is wanted.
+function warm(texts) {
+  if (S.voice === "phone") return;
+  for (const text of [].concat(texts)) {
+    const id = clipId(text);
+    if (CLIPS.has(id) && !kept.has(id)) { kept.add(id); fetch("audio/" + id + ".mp3").catch(() => {}); }
+  }
+}
 function phoneSay(text, slow, done) {
   if (!("speechSynthesis" in window)) return;
   const u = new SpeechSynthesisUtterance(text);
@@ -488,7 +496,9 @@ function pairCard(pair) {
 // All the cards lie on the board at once, so it is as tall as the tallest one; data-pos="0" marks the one that shows.
 // How it looks is in style.css (".board"); data-act on the board says what he is doing: "erase", "write",
 // "aside" (stepping back to his place) or nothing (he faces us).
-const WIPE = 400, WRITE = 640, ASIDE = 420;      // his speed, as milliseconds for the whole width of the board: wiping, writing, and stepping back to his place
+// His speed, as milliseconds for the whole width of the board: wiping, writing, and stepping back to his place.
+// Slow enough to see the eraser and the chalk in his trunk (at less than half of this it was over before one could look).
+const WIPE = 850, WRITE = 1400, ASIDE = 600;
 function deck(o) {
   const n = o.cards.length, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let i = 0, moves = [];
@@ -588,6 +598,8 @@ function deck(o) {
     $app.querySelector(".top .title").innerHTML = bar(i + 1, n);
     $app.querySelector("[data-a=prev]").disabled = !i;
     $app.querySelector("[data-a=next]").innerHTML = i < n - 1 ? RIGHT : bi("done");
+    warm(o.cards[i].say);                  // while he writes, the voice clip is fetched, so that he can say it the moment he is done
+    if (i < n - 1) warm(o.cards[i + 1].say);
     if (still) return write();             // less movement asked for: he stays where he is, the new card fades in
     const turn = Math.max(old ? span(old)[1] : 0, span(cards[i])[1]);
     if (old) wipe(turn);

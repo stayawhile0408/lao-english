@@ -138,11 +138,11 @@ button { font: inherit; color: inherit; border: none; cursor: pointer; }
 .board[data-act] .teacher .drawn:nth-child(1) { opacity: 0; }
 .board[data-act="write"] .teacher .drawn:nth-child(2), .board[data-act="aside"] .teacher .drawn:nth-child(2), .board[data-act="erase"] .teacher .drawn:nth-child(3) { opacity: 1; }
 .board[data-act=""] .teacher .drawn:nth-child(1) { opacity: 1; }
-.board[data-act="write"] .teacher .drawn:nth-child(2) { animation: scribble .11s ease-in-out infinite alternate; }      /* the chalk goes to and fro, his feet stay put */
-.board[data-act="erase"] .teacher .drawn:nth-child(3) { animation: scribble .1s ease-in-out infinite alternate; }
+.board[data-act="write"] .teacher .drawn:nth-child(2) { animation: scribble .17s ease-in-out infinite alternate; }      /* the chalk goes to and fro, his feet stay put */
+.board[data-act="erase"] .teacher .drawn:nth-child(3) { animation: scribble .15s ease-in-out infinite alternate; }
 /* a little cloud of chalk dust at the eraser */
 .teacher .dust { position: absolute; left: calc(var(--mw) * (var(--chalk-x) - .26)); top: calc(var(--mw) * -.4); width: 52%; height: 52%; border-radius: 50%; opacity: 0;
-  background: radial-gradient(closest-side, rgba(255, 255, 255, .7), rgba(255, 255, 255, 0)); animation: dust .2s ease-out infinite alternate; }
+  background: radial-gradient(closest-side, rgba(255, 255, 255, .7), rgba(255, 255, 255, 0)); animation: dust .3s ease-out infinite alternate; }
 .board:not([data-act="erase"]) .dust { animation: none; }
 @keyframes scribble { from { rotate: -3deg; } to { rotate: 3deg; } }
 @keyframes dust { from { scale: .8; } to { scale: 1.15; } }
