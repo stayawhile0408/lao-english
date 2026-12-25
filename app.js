@@ -44,7 +44,7 @@ function lessonsOf(u) {
 // ---------- saved data ----------
 let S = load();
 let H = {};      // click handlers for the current screen
-let gen = 0;     // bumps on each new screen, so old timers do nothing
+let gen = 0, barAt = 0;     // bumps on each new screen, so old timers do nothing
 let rec = null;  // speech recognizer, if listening
 
 function load() {
@@ -92,6 +92,24 @@ function view(html, handlers = {}) {
   $app.innerHTML = html;
   H = handlers;
   window.scrollTo(0, 0);
+  // The progress bar grows from where it stood on the screen before (a new bar would simply jump to its place).
+  const b = $app.querySelector(".progress:not(.timer) > i"), to = b ? parseFloat(b.style.width) || 0 : 0;
+  if (b && to > barAt) { b.style.width = barAt + "%"; b.offsetWidth; b.style.width = to + "%"; }
+  barAt = to;
+}
+// Moves the progress bar that is on the screen to step i of n.
+function grow(i, n) {
+  const b = $app.querySelector(".progress > i");
+  if (b) b.style.width = (barAt = 100 * i / n) + "%";
+}
+// People who asked their phone for less movement: calm.matches is true for them.
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+// A tile that was tapped flies to its new place: el is already there, and starts from where the tile was (from).
+function fly(el, from) {
+  if (!el || calm.matches) return;
+  const to = el.getBoundingClientRect();
+  const dx = from.left + from.width / 2 - to.left - to.width / 2, dy = from.top + from.height / 2 - to.top - to.height / 2;
+  el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 200, easing: "cubic-bezier(.16, 1, .3, 1)" });
 }
 function later(fn, ms) { const g = gen; setTimeout(() => { if (g === gen) fn(); }, ms); }
 $app.addEventListener("click", e => {
@@ -100,12 +118,16 @@ $app.addEventListener("click", e => {
   const f = H[el.dataset.a];
   if (f) f(el, e);
 });
+// Something that works as a button without being one (the small cross that removes a person) also answers Enter and Space.
+$app.addEventListener("keydown", e => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches("[role=button]")) { e.preventDefault(); e.target.click(); }
+});
 
 function toast(html, ms = 2200) {
   const d = document.createElement("div");
-  d.className = "toast"; d.innerHTML = html;
+  d.className = "toast"; d.setAttribute("role", "status"); d.innerHTML = html;
   document.body.appendChild(d);
-  setTimeout(() => d.remove(), ms);
+  setTimeout(() => { d.animate({ opacity: [1, 0] }, { duration: 150, fill: "forwards" }).onfinish = () => d.remove(); }, ms);
 }
 
 // ---------- voice & sounds ----------
@@ -251,6 +273,7 @@ const unitPct = (u, p) => { const ls = lessonsOf(u); return Math.round(100 * ls.
 // Small line icons for buttons, drawn here so they stay crisp and take the color of the button's text.
 const icon = d => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${d}</g></svg>`;
 const STAR = emo("⭐"), LEFT = icon('<path d="M11 5 L4 12 L11 19 M4.5 12 H20"/>'), RIGHT = icon('<path d="M13 5 L20 12 L13 19 M19.5 12 H4"/>');
+const CROSS = icon('<path d="M6 6 L18 18 M18 6 L6 18"/>'), ERASE = icon('<path d="M9 5 H20.5 V19 H9 L3 12 Z" stroke-width="2.4"/><path d="M12.5 9.5 L16.5 14.5 M16.5 9.5 L12.5 14.5" stroke-width="2.4"/>');
 const SOUND = icon('<path d="M3.5 9.5 H7 L12 5 V19 L7 14.5 H3.5 Z" fill="currentColor" stroke-width="2"/><path d="M15.5 9 Q18 12 15.5 15 M18.5 6 Q23 12 18.5 18" stroke-width="2.4"/>');
 const SPEAK = `<div class="speak"><button data-a="hear" aria-label="Listen">${SOUND}</button><button data-a="slow" aria-label="Listen slowly">${emo("🐢")}</button></div>`;
 const stars3 = n => `<span class="st3">${STAR.repeat(n)}<span class="off">${STAR.repeat(3 - n)}</span></span>`;
@@ -263,7 +286,7 @@ const glyph = w => `<span class="glyph">${w.letter.toUpperCase()}${w.letter}</sp
 function profiles() {
   const tiles = S.profiles.map(p => `
     <button class="tile" data-a="choose" data-id="${p.id}">
-      <span class="x" data-a="del" data-id="${p.id}" aria-label="Remove">✕</span>
+      <span class="x" role="button" tabindex="0" data-a="del" data-id="${p.id}" aria-label="Remove ${esc(p.name)}">${CROSS}</span>
       <span class="big">${emo(p.avatar)}</span><b>${esc(p.name)}</b><span>${STAR} ${p.stars}</span>
     </button>`).join("");
   const langs = Object.keys(LANGS);
@@ -657,7 +680,7 @@ function deck(o) {
   function go(k) {
     const old = shown();
     i = k;
-    $app.querySelector(".top .title").innerHTML = bar(i + 1, n);
+    grow(i + 1, n);
     $app.querySelector("[data-a=prev]").disabled = !i;
     $app.querySelector("[data-a=next]").innerHTML = i < n - 1 ? RIGHT : bi("done");
     warm(o.cards[i].say);                  // while he writes, the voice clip is fetched, so that he can say it the moment he is done
@@ -678,7 +701,7 @@ function playTalk(l, o) {
     view(`
       ${topBar(bi("listenTalk"), starPill())}
       <div class="chat">${lines.slice(0, shown + 1).map((ln, k) => `
-        <button class="bubble ${ln.who === "B" ? "me" : ""}" data-a="line" data-k="${k}">
+        <button class="bubble ${ln.who === "B" ? "me" : ""} ${k === shown ? "new" : ""}" data-a="line" data-k="${k}">
           <span class="who">${emo(ln.who === "B" ? "👧" : "🧑")}</span>
           <span class="said"><b>${esc(ln.en)}</b>${tr(T(ln))}</span>
         </button>`).join("")}</div>
@@ -730,7 +753,7 @@ function choice(c, q, done) {
 const cardBox = inner => `<div class="card">${inner}</div>`;
 // Nong Chang on the question screens: he stands beside the question and asks it in a speech bubble.
 // k: which question (a name from COURSE.ui). more: what else goes in the bubble (the listen buttons).
-const teach = (k, more = "") => `<div class="teach"><span class="tch" aria-hidden="true">${mascot()}${mascot("cheer")}${mascot("oops")}</span><div class="says"><div class="q">${bi(k)}</div>${more}</div></div>`;
+const teach = (k, more = "") => `<div class="teach"><span class="tch" aria-hidden="true">${mascot()}${mascot("cheer")}${mascot("oops")}</span><div class="says"><div class="q" aria-live="polite">${bi(k)}</div>${more}</div></div>`;
 // His answer to what the learner did: mood(true) he cheers, mood(false) "oh!" with his hands on his cheeks, mood() he asks again.
 // k: other words for the bubble, such as "correct" or "tryAgain" (the bubble keeps its size, so nothing below it moves).
 function mood(ok, k) {
@@ -830,7 +853,7 @@ const ASK = {
     const tiles = shuffle([...target, ...Array.from({ length: extra }, () => oneOf("abcdefghijklmnopqrstuvwxyz"))]);
     let typed = [], misses = 0, over = false;
     const paint = () => {
-      $app.querySelector(".slots").innerHTML = [...target].map((_, k) => `<span class="slot">${typed[k] != null ? tiles[typed[k]] : ""}</span>`).join("");
+      $app.querySelector(".slots").innerHTML = [...target].map((_, k) => `<span class="slot">${typed[k] != null ? `<span>${tiles[typed[k]]}</span>` : ""}</span>`).join("");
       $app.querySelectorAll(".letter").forEach((b, k) => b.classList.toggle("used", typed.includes(k)));
     };
     view(`
@@ -839,7 +862,7 @@ const ASK = {
       <div class="prompt">${teach("tapLetters")}</div>
       <div class="slots" data-a="undo"></div>
       <div class="tiles">${tiles.map((l, k) => `<button class="letter" data-a="tap" data-k="${k}">${l}</button>`).join("")}</div>
-      <button class="wide blue" data-a="undo">⌫</button>`, {
+      <button class="wide blue" data-a="undo" aria-label="Take back a letter">${ERASE}</button>`, {
       back: c.back,
       hear: () => say(w.en), slow: () => say(w.en, true),
       undo: () => { if (!over) { typed.pop(); paint(); } },
@@ -847,7 +870,9 @@ const ASK = {
         const k = +el.dataset.k;
         if (over || typed.includes(k) || typed.length >= target.length) return;
         if (!typed.length) mood();            // a new try: he asks again
+        const from = el.getBoundingClientRect();
         typed.push(k); paint(); sfx("tap");
+        fly($app.querySelectorAll(".slot")[typed.length - 1].firstChild, from);
         if (typed.length < target.length) return;
         const slots = $app.querySelector(".slots");
         if (typed.map(x => tiles[x]).join("") === target) {
@@ -892,7 +917,9 @@ const ASK = {
         const k = +el.dataset.k;
         if (over || typed.includes(k)) return;
         if (!typed.length) mood();            // a new try: he asks again
+        const from = el.getBoundingClientRect();
         typed.push(k); paint(); sfx("tap");
+        fly([...$app.querySelectorAll(".slots .letter")].pop(), from);
         if (typed.length < target.length) return;
         const slots = $app.querySelector(".slots");
         if (typed.map(x => tiles[x].t).join(" ") === target.join(" ")) {
@@ -1061,8 +1088,8 @@ function sayIt(c) {
 function role(c) {
   const p = me(), lines = c.u.T, canHear = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
   const pause = ln => 700 + 70 * ln.en.length;       // about how long a line takes to say
-  let k = 0, right = 0, miss = false, opts = [];
-  const bubble = ln => `<button class="bubble ${ln.who === "B" ? "me" : ""}" data-a="line" data-k="${lines.indexOf(ln)}">
+  let k = 0, right = 0, miss = false, opts = [], drawn = 0;      // drawn: how many lines were on the screen before
+  const bubble = (ln, fresh) => `<button class="bubble ${ln.who === "B" ? "me" : ""} ${fresh ? "new" : ""}" data-a="line" data-k="${lines.indexOf(ln)}">
     <span class="who">${emo(ln.who === "B" ? p.avatar : "🧑")}</span><span class="said"><b>${esc(ln.en)}</b>${tr(T(ln))}</span></button>`;
   // The learner's line was right: show it, say it, then let the other person answer.
   const good = () => { if (!miss) right++; beep(true); const ln = lines[k++]; draw(); say(ln.en); later(step, pause(ln)); };
@@ -1070,9 +1097,10 @@ function role(c) {
   function draw() {
     const mine = k < lines.length && lines[k].who === "B";
     if (mine) { opts = shuffle([lines[k], ...pick(lines.filter(x => x.en !== lines[k].en && x !== lines[k - 1]), 2)]); miss = false; }
+    const fresh = k > drawn; drawn = k;               // only a line that was not there before pops in
     view(`
       ${topBar(bar(k, lines.length), starPill())}
-      <div class="chat">${lines.slice(0, k).map(bubble).join("")}</div>
+      <div class="chat">${lines.slice(0, k).map((ln, n) => bubble(ln, fresh && n === k - 1)).join("")}</div>
       ${mine ? `${bi(canHear ? "orSay" : "whatSay", "prompt")}
         <div class="choices one">${opts.map((o, n) => `<button class="choice" data-a="ans" data-k="${n}"><b>${esc(o.en)}</b></button>`).join("")}</div>
         ${canHear ? `<button class="mic small" data-a="mic" aria-label="Microphone">${emo("🎤")}</button><div class="feedback"></div>` : ""}` : ""}`, {
@@ -1179,7 +1207,7 @@ function popGame(o) {
     w = rounds[i]; miss = over = false;
     opts = optionsFor(w, kid ? 2 : 3, true);
     const lanes = shuffle(opts.map((_, k) => k)), cols = shuffle(COLORS);
-    $app.querySelector(".top .title").innerHTML = bar(i, rounds.length);
+    grow(i, rounds.length);
     sky.style.setProperty("--h", sky.clientHeight + "px");
     sky.innerHTML = opts.map((x, k) => `<button class="balloon" data-a="pop" data-k="${k}" aria-label="Balloon ${k + 1}"
       style="left:${((lanes[k] + .5) * 100 / opts.length).toFixed(1)}%;--t:${(secs * (.9 + Math.random() * .25)).toFixed(2)}s;--d:${(Math.random() * 1.2).toFixed(2)}s;--c1:${cols[k][0]};--c2:${cols[k][1]}">
@@ -1269,7 +1297,7 @@ function sortIt() {
   function next() {
     if (++i >= items.length) return finish({ back: arcade, again: sortIt, right, total: items.length, best: "all:sort" });
     w = items[i]; busy = false; off = [0, 0];
-    $app.querySelector(".top .title").innerHTML = bar(i, items.length);
+    grow(i, items.length);
     box.innerHTML = `<button class="card sortcard" data-a="hear"><div class="pic">${pic(w.pic)}</div><div class="word small">${esc(w.en)}</div>${tr(T(w))}</button>`;
     // dragging: the picture follows the finger, and is dropped on whatever basket is under it
     const card = box.firstElementChild;
@@ -1331,7 +1359,7 @@ function findIt(sc) {
     if (++i >= rounds.length) return finish({ back: arcade, again: () => findIt(sc), right, total: rounds.length, best: "find:" + sc.id });
     t = rounds[i]; miss = 0; busy = false;
     els.forEach(e => e.classList.remove("found", "no", "hint"));
-    $app.querySelector(".top .title").innerHTML = bar(i, rounds.length);
+    grow(i, rounds.length);
     $app.querySelector(".ask").innerHTML = `<b class="word small">${esc(t.w.en)}</b>${SPEAK}`;
     $app.querySelector(".cap").innerHTML = "";
     say(t.w.en);
@@ -1382,15 +1410,23 @@ function finish(o) {
 }
 
 function confetti(n) {
+  if (calm.matches) return;
   const cv = document.getElementById("confetti"), x = cv.getContext("2d");
   cv.width = innerWidth; cv.height = innerHeight;
   const cols = ["#ffb703", "#fb8500", "#219ebc", "#52b788", "#ef476f", "#8ecae6"];
   const ps = Array.from({ length: n }, () => ({ x: Math.random() * cv.width, y: -20 - Math.random() * cv.height * .5, vx: (Math.random() - .5) * 3, vy: 2 + Math.random() * 3, r: 4 + Math.random() * 5, c: oneOf(cols), a: Math.random() * 6 }));
-  const t0 = performance.now();
+  // It falls for 2.5 seconds and fades away over the last 0.4, so it never stops in mid-air.
+  // The pieces move by the clock (k = how many sixtieths of a second went by), so they fall equally fast on every screen.
+  const t0 = performance.now(), LONG = 2500, FADE = 400;
+  let last = t0;
   const step = t => {
+    const k = Math.max(0, Math.min(3, (t - last) / (1000 / 60))), left = LONG - (t - t0);
+    last = t;
     x.clearRect(0, 0, cv.width, cv.height);
-    ps.forEach(p => { p.x += p.vx; p.y += p.vy; p.a += .1; x.fillStyle = p.c; x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); x.restore(); });
-    if (t - t0 < 2500) requestAnimationFrame(step); else x.clearRect(0, 0, cv.width, cv.height);
+    if (left <= 0) return;
+    x.globalAlpha = Math.min(1, left / FADE);
+    ps.forEach(p => { p.x += p.vx * k; p.y += p.vy * k; p.a += .1 * k; x.fillStyle = p.c; x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); x.restore(); });
+    requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
 }

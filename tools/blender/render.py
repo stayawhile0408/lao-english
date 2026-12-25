@@ -152,8 +152,9 @@ def cut(o, keep_loc, keep_size):
     m = o.modifiers.new("cut", "BOOLEAN")
     m.operation, m.object = "INTERSECT", c
     return o
-def group(make, loc=(0, 0, 0), scale=1, turn=0):
-    """Builds something, then moves, resizes and turns all of it together."""
+def group(make, loc=(0, 0, 0), scale=1, turn=0, lean=(0, 0)):
+    """Builds something, then moves, resizes and turns all of it together.
+    lean: how far it is tipped, in degrees: (top toward the camera, top to the right)."""
     s = bpy.context.scene
     before = set(s.objects)
     make()
@@ -161,7 +162,7 @@ def group(make, loc=(0, 0, 0), scale=1, turn=0):
     s.collection.objects.link(e)
     for o in set(s.objects) - before:
         if o is not e and o.parent is None: o.parent = e
-    e.location, e.scale, e.rotation_euler = loc, (scale,) * 3, (0, 0, rad(turn))
+    e.location, e.scale, e.rotation_euler = loc, (scale,) * 3, (rad(lean[0]), rad(lean[1]), rad(turn))
 VIEW = {"up": 0, "around": 0}
 def sparkle(loc, size, lit=1):
     """A four-pointed star that faces the camera."""
@@ -535,7 +536,7 @@ def elephant(lit=1, glasses=False, trunk_up=None, oh=False, flap=0):
 
 def teacher(pose="teach", lit=1, step=0):
     """Nong Chang the teacher: the elephant standing up like a person, in a red jumper and round glasses.
-    pose: "teach" (a pointer in one hand, a book in the other), "cheer" (both arms up), "wave",
+    pose: "teach" (a pointer in one hand, an open book in the other), "cheer" (both arms up), "wave",
     "oops" (hands on his cheeks and a round mouth, for a wrong answer: surprised, not cross),
     or "write" and "erase": his trunk held up over his head with a piece of chalk or the board eraser in it.
     Those two are shown from behind in the lessons, where he stands at the chalkboard, so he also has a tail.
@@ -562,8 +563,11 @@ def teacher(pose="teach", lit=1, step=0):
     ball((0, by, -1.2), .62, jumper, lit, scale=(1.08, .88, .8))        # the chest
     ring(-2.2, .62, .09, band)                                          # the bottom edge of the jumper
     ring(-.9, .47, .1, "#fff8e7", .9)                                   # a collar
-    def arm(s, hand):
+    def arm(s, hand, elbow=None):
         sh, h = Vector((s * .58, by, -1.08)), Vector(hand)
+        if elbow:
+            tube(sh, elbow, .2, jumper, lit)
+            sh = Vector(elbow)
         d = (h - sh).normalized()
         tube(sh, h - d * .26, .2, jumper, lit)
         tube(h - d * .3, h - d * .18, .22, band, lit, ends=False)       # the cuff
@@ -574,13 +578,22 @@ def teacher(pose="teach", lit=1, step=0):
         d = Vector((.86, -.08, .5)).normalized()
         tube(hand - d * .28, hand + d * 1.0, .04, WOOD2, lit, rough=.4)             # the pointer
         sparkle(hand + d * 1.16, .26, lit)
-        arm(-1, (-.84, -.3, -1.74))
-        def book():                                                             # a book under the other arm
-            for y in (-.075, .075): block((0, y, 0), (.6, .035, .82), .012, GREEN, lit)
-            block((-.28, 0, 0), (.045, .185, .82), .012, GREEN, lit)
-            block((.01, 0, 0), (.55, .12, .76), .008, "#fff8e7", lit)
-            block((.02, -.096, .12), (.34, .012, .2), .004, "#fff8e7", lit)     # the label on the cover
-        group(book, (-.98, -.2, -1.58), 1, 0)
+        # An open book in the other hand. It rests on his hand with his thumb in the fold, the way people hold a book
+        # they read from. (A shut book needs fingers to grip it, and he has none: it looked stuck to his fist.)
+        hd = Vector((-1.1, -.46, -1.52))
+        arm(-1, hd, (-.84, .06, -1.62))
+        up, out = Vector((0, .57, .82)), Vector((0, -.82, .57))                 # up the page and out of the page: the book is tipped back 35 degrees
+        fold = hd + Vector((0, -.1, .17))                                       # the bottom of the fold, just above his hand
+        ball(fold + up * .1 + out * .07, .095, c, lit)                          # his thumb
+        def book():
+            for s in (-1, 1):
+                def half(s=s):
+                    block((s * .27, .03, 0), (.54, .035, .78), .012, GREEN, lit)                                        # the cover
+                    block((s * .25, -.02, 0), (.48, .07, .72), .008, "#fff8e7", lit)                                    # the pages
+                    for k in range(4): block((s * .25, -.058, .22 - k * .14), (.32, .008, .04), 0, "#b9ad92", lit)      # lines of writing
+                group(half, turn=-s * 12)                                       # the two halves open toward the reader
+            tube((0, .05, -.37), (0, .05, .37), .045, GREEN, lit)               # the spine
+        group(book, fold + up * .39, 1, 8, (-35, 0))
     elif pose in ("write", "erase"):
         arm(1, (.98, 0, -1.72))
         arm(-1, (-.98, 0, -1.72))
@@ -713,7 +726,7 @@ for i, name in enumerate(["first", "second", "last"]):
 
 # the mascot, and pieces that tools/blender/compose.py puts together with emoji pictures
 TEACHER = dict(width=4.75, up=5, around=-8, ground=-2.99)
-pic("mascot", (.28, 0, -.95), **TEACHER)(lambda: teacher("teach"))
+pic("mascot-teach", (.28, 0, -.95), **TEACHER)(lambda: teacher("teach"))
 pic("mascot-cheer", (0, 0, -.92), **TEACHER)(lambda: teacher("cheer"))
 pic("mascot-wave", (0, 0, -.95), **TEACHER)(lambda: teacher("wave"))
 pic("mascot-oops", (0, 0, -.95), **TEACHER)(lambda: teacher("oops"))

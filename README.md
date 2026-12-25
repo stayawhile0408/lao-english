@@ -75,11 +75,12 @@ with soft light, so all of them take about a minute each on a slow PC (well over
 and a few minutes on a fast one. `glow.py` names any picture that touches the edge of its frame.
 
 **Nong Chang, the teacher.** The mascot is the elephant standing up like a person, in a red jumper and round
-glasses (`teacher()` in `render.py`). There are seven pictures: `mascot` (pointing with a stick, a book under
-the arm), `mascot-cheer`, `mascot-wave`, `mascot-oops` (hands on his cheeks, for a wrong answer),
+glasses (`teacher()` in `render.py`). There are seven pictures: `mascot-teach` (pointing with a stick, an open book
+resting on his other hand), `mascot-cheer`, `mascot-wave`, `mascot-oops` (hands on his cheeks, for a wrong answer),
 `mascot-head`, and `mascot-writing` and `mascot-erasing` (seen from
-behind, his trunk held up with a piece of chalk or the board eraser in it). In the app, `mascot()`,
-`mascot("cheer")` and so on in `pictures.js` show them.
+behind, his trunk held up with a piece of chalk or the board eraser in it). In the app, `mascot()`
+(the teaching one), `mascot("cheer")` and so on in `pictures.js` show them. He has round hands with no
+fingers, so he can only hold what rests on a hand or goes through it: a shut book looked stuck to his fist.
 
 The last two are moving pictures. Each is rendered 8 times (`mascot-writing.f0` to `.f7`), a little further
 on in his movement each time: in one round he takes two steps, makes two strokes with his trunk (up and down
@@ -116,6 +117,25 @@ Find It and so on) do not have him.
 palms and tree tops along the bottom (`bg-far`, which repeats sideways), bamboo and big leaves in the bottom
 left corner, a palm and wide leaves in the bottom right, and hanging leaves in the top corners on wide
 screens. The corner plants sway slowly; phones set to "reduce motion" keep them still.
+
+**How things move.** The chalkboard is the one big piece of movement. Everything else is small and has a job:
+
+- *Buttons answer the finger.* A button with a ledge under it sinks into the ledge while it is pressed; a flat
+  one shrinks a little ("Every button answers the finger" in `style.css`).
+- *A new question arrives.* Its picture card and its answers come up into place, the answers one after the
+  other, and the teacher's speech bubble opens from his side. The top bar and the teacher do not move. The
+  progress bar grows from where it stood before (`view()` and `grow()` in `app.js` remember the last value).
+- *Right and wrong.* The right answer swells once, a wrong one shakes, and a wrongly spelled word also turns
+  red. These rules come after the "arrives" rules in `style.css` on purpose, so that they win over them.
+- *Tiles fly.* A letter or word that is tapped flies from the tiles to its place (`fly()`).
+- *Conversations.* Only the newest line opens, from its speaker's corner.
+- *The end of a lesson.* The card comes up, Nong Chang hops, and the stars land one after the other in time
+  with the notes of the "win" sound. The confetti falls by the clock and fades away at the end.
+
+Phones set to "reduce motion" get none of this except the button press and the growing progress bar: things
+are simply there, and the colors say what happened (the block "less movement" at the end of `style.css`,
+and `calm` in `app.js`). When adding a movement, add it to that block too. Two movements must never share a
+name: the later `@keyframes` silently replaces the earlier one everywhere.
 
 ## Voice clips
 
