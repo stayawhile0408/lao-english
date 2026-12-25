@@ -77,15 +77,24 @@ and a few minutes on a fast one. `glow.py` names any picture that touches the ed
 **Nong Chang, the teacher.** The mascot is the elephant standing up like a person, in a red jumper and round
 glasses (`teacher()` in `render.py`). There are seven pictures: `mascot` (pointing with a stick, a book under
 the arm), `mascot-cheer`, `mascot-wave`, `mascot-oops` (hands on his cheeks, for a wrong answer),
-`mascot-head`, and `mascot-write` and `mascot-erase` (seen from
+`mascot-head`, and `mascot-writing` and `mascot-erasing` (seen from
 behind, his trunk held up with a piece of chalk or the board eraser in it). In the app, `mascot()`,
 `mascot("cheer")` and so on in `pictures.js` show them.
+
+The last two are moving pictures. Each is rendered 8 times (`mascot-writing.f0` to `.f7`), a little further
+on in his movement each time: in one round he takes two steps, makes two strokes with his trunk (up and down
+with the chalk, to and fro with the eraser), and his tail swings once. `glow.py` puts the 8 side by side into
+one long picture, and the app shows one of them at a time (`.reel` in `style.css`). The 8th leads back to
+the 1st, so the round can repeat for as long as he works.
 
 **The chalkboard.** The cards at the start of a lesson are written on a chalkboard by Nong Chang (`deck()` in
 `app.js`, `.board` in `style.css`). On Next he turns his back, wipes the board from right to left and writes
 the next card from left to right. The writing appears and disappears exactly under the chalk or the eraser in
-his trunk, and a picture is stuck on (or plucked off) as it passes. When the last letter is written the word
-is spoken, he steps back to his place at the right and turns round. He only walks as far as the writing goes,
+his trunk, and a picture is stuck on (or plucked off) as it passes. The newest bit of writing has a soft end.
+The eraser leaves a pale smear and small clouds of dust, and the smear goes away again under the chalk as he
+writes the next card (`lay()` and `.smear`). While he writes, a few grains of chalk fall from under the
+writing (`puff()`): never among the letters, where a dot could be read as a Lao mark. When the last letter is
+written the word is spoken, he steps back to his place at the right and turns round on the spot. He only walks as far as the writing goes,
 and a tap while he is busy makes him carry on from where he is. Phones set to "reduce motion" get a plain
 fade with the teacher standing still. The chalk look of the English words comes from the small `<svg>` filter
 in `index.html`.
@@ -94,6 +103,8 @@ He writes with his trunk and not with a hand for a reason: the trunk is above th
 reach both ends of the board without stepping off the side of a phone screen. If the two pictures are ever
 rendered again with a different camera, two numbers in `style.css` must be measured again: `--chalk-x` (where
 the chalk is in him, sideways) and the `1.305` (how much bigger those two pictures are than the others).
+If a moving picture gets a new shape (more pictures in the row, say), give it a new name too: phones keep
+pictures by name, and an old one would be shown in place of the new.
 
 **The teacher asks the questions.** On every question of a lesson, quiz or review he stands beside the
 question and asks it in a speech bubble (`teach()` in `app.js`, `.teach` in `style.css`). `mood()` makes him

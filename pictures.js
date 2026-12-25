@@ -26,5 +26,5 @@ function pic(p) {
 function scenePic(id) { return `pics/scene-${id}.webp?v=${typeof ART_V !== "undefined" ? ART_V : 0}`; }
 // Nong Chang, the mascot: the app's own little elephant, who is the teacher.
 // mascot() points at something with a stick; mascot("cheer") has both arms up, mascot("wave") waves, mascot("head") is only the head,
-// mascot("oops") has his hands on his cheeks (a wrong answer), mascot("write") and mascot("erase") are from behind, at the chalkboard.
+// mascot("oops") has his hands on his cheeks (a wrong answer), mascot("writing") and mascot("erasing") are from behind, at the chalkboard (each is 8 pictures in a row: he moves).
 function mascot(pose) { return art(pose ? "mascot-" + pose : "mascot", "Nong Chang"); }

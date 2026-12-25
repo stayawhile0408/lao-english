@@ -133,19 +133,39 @@ button { font: inherit; color: inherit; border: none; cursor: pointer; }
 .teacher { position: absolute; left: calc(12px + var(--gap) - var(--mw) * var(--chalk-x)); bottom: -12px; width: calc(100% - 24px - 2 * var(--gap)); height: var(--mw);
   font-size: var(--mw); line-height: 1; pointer-events: none; z-index: 2; }
 .teacher span { position: absolute; left: 100%; bottom: 0; width: var(--mw); height: var(--mw); }
-.teacher .drawn { position: absolute; left: calc(var(--mw) * -.1525); bottom: 0; font-size: calc(var(--mw) * 1.305); opacity: 0; transform-origin: 50% 96%; }
-.teacher .drawn:nth-child(1) { left: calc(var(--mw) * -.059); font-size: var(--mw); opacity: 1; transform: scaleX(-1); }      /* turned round, so that he points at the board */
-.board[data-act] .teacher .drawn:nth-child(1) { opacity: 0; }
-.board[data-act="write"] .teacher .drawn:nth-child(2), .board[data-act="aside"] .teacher .drawn:nth-child(2), .board[data-act="erase"] .teacher .drawn:nth-child(3) { opacity: 1; }
-.board[data-act=""] .teacher .drawn:nth-child(1) { opacity: 1; }
-.board[data-act="write"] .teacher .drawn:nth-child(2) { animation: scribble .17s ease-in-out infinite alternate; }      /* the chalk goes to and fro, his feet stay put */
-.board[data-act="erase"] .teacher .drawn:nth-child(3) { animation: scribble .15s ease-in-out infinite alternate; }
-/* a little cloud of chalk dust at the eraser */
-.teacher .dust { position: absolute; left: calc(var(--mw) * (var(--chalk-x) - .26)); top: calc(var(--mw) * -.4); width: 52%; height: 52%; border-radius: 50%; opacity: 0;
-  background: radial-gradient(closest-side, rgba(255, 255, 255, .7), rgba(255, 255, 255, 0)); animation: dust .3s ease-out infinite alternate; }
+.teacher span > .drawn { position: absolute; left: calc(var(--mw) * -.059); bottom: 0; transform: scaleX(-1); }      /* picture 1, turned round so that he points at the board */
+.board[data-act] .teacher span > .drawn { opacity: 0; }
+/* Pictures 2 and 3 move: each is 8 pictures in a row, and .reel is a window that shows one of them at a time.
+   One round (.64s) is two steps and two strokes of the chalk; meanwhile he rocks from foot to foot. */
+.reel { position: absolute; left: calc(var(--mw) * -.1525); bottom: 0; width: 1em; height: 1em; font-size: calc(var(--mw) * 1.305); overflow: hidden; opacity: 0; transform-origin: 50% 94%; }
+.reel .drawn { position: absolute; left: 0; top: 0; max-width: none; }
+.board[data-act="write"] .reel.write, .board[data-act="aside"] .reel.write, .board[data-act="erase"] .reel.erase { opacity: 1; animation: rock .64s ease-in-out infinite; }
+.board[data-act="write"] .reel.write .drawn, .board[data-act="aside"] .reel.write .drawn { animation: reel .64s steps(8) infinite; }
+.board[data-act="erase"] .reel.erase { animation-duration: .52s; }                /* wiping is a little quicker */
+.board[data-act="erase"] .reel.erase .drawn { animation: reel .52s steps(8) infinite; }
+@keyframes reel { to { transform: translateX(-100%); } }
+@keyframes rock { 0%, 100% { rotate: -1.6deg; translate: 0 0; } 25% { translate: 0 -1.6%; } 50% { rotate: 1.6deg; translate: 0 0; } 75% { translate: 0 -1.6%; } }
+/* a little glow of chalk dust at the eraser */
+.teacher .dust { position: absolute; left: calc(var(--mw) * (var(--chalk-x) - .17)); top: calc(var(--mw) * -.31); width: 34%; height: 34%; border-radius: 50%; opacity: 0;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, .38), rgba(255, 255, 255, 0)); animation: dust .3s ease-out infinite alternate; }
 .board:not([data-act="erase"]) .dust { animation: none; }
-@keyframes scribble { from { rotate: -3deg; } to { rotate: 3deg; } }
 @keyframes dust { from { scale: .8; } to { scale: 1.15; } }
+/* While he works, the writing has a soft end: a mask that is solid and fades out over its last 14px. deck() makes the mask as long as what is written. */
+.board[data-act] .fc[data-pos="0"] > :not(.photo):not(.pair):not(.speak) {
+  -webkit-mask: linear-gradient(90deg, #000 calc(100% - 14px), transparent) 0 0 / calc(100% + 14px) 100% no-repeat; mask: linear-gradient(90deg, #000 calc(100% - 14px), transparent) 0 0 / calc(100% + 14px) 100% no-repeat; }
+/* What the eraser leaves behind: a pale smear where the writing was. .smear is the window (deck() opens it from the right,
+   behind the eraser, and shuts it again under the chalk); ::before is the smear itself, which thins out to nothing at its edges. */
+.deck { position: relative; }
+.smear { position: absolute; pointer-events: none;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 24px) 100% 0 / 0 100% no-repeat; mask: linear-gradient(90deg, transparent, #000 24px) 100% 0 / 0 100% no-repeat; }
+.smear::before { content: ""; position: absolute; inset: 0;
+  background: linear-gradient(175.5deg, transparent 10%, rgba(255, 255, 255, .1) 25%, rgba(255, 255, 255, .03) 39%, rgba(255, 255, 255, .11) 54%, rgba(255, 255, 255, .04) 67%, rgba(255, 255, 255, .08) 79%, transparent 91%);
+  -webkit-mask: radial-gradient(closest-side, #000 42%, transparent); mask: radial-gradient(closest-side, #000 42%, transparent); }
+/* Chalk dust in the air (made by puff() in app.js): grains that fall from under the writing, and soft clouds behind the eraser. */
+.mote { position: absolute; z-index: 1; width: 2px; height: 2px; margin: -1px; border-radius: 50%; background: var(--chalk); pointer-events: none; animation: grain .45s linear forwards; }
+.mote.erase { margin: 0; background: radial-gradient(closest-side, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0)); animation: cloud .5s ease-out forwards; }
+@keyframes grain { from { opacity: .5; } to { opacity: 0; translate: var(--dx, 0) 38px; } }
+@keyframes cloud { from { opacity: 1; scale: .6; } to { opacity: 0; translate: var(--dx, 0) 20px; scale: 1.5; } }
 /* For people who asked their phone for less movement he stays where he is and the new card simply fades in (the listen buttons do not blink). */
 @media (prefers-reduced-motion: reduce) { .fc[data-pos="0"] > :not(.speak) { animation: appear .25s ease-out; } }
 @keyframes appear { from { opacity: 0; } }

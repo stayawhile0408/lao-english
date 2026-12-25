@@ -496,6 +496,8 @@ function pairCard(pair) {
 // All the cards lie on the board at once, so it is as tall as the tallest one; data-pos="0" marks the one that shows.
 // How it looks is in style.css (".board"); data-act on the board says what he is doing: "erase", "write",
 // "aside" (stepping back to his place) or nothing (he faces us).
+// While he works he really moves: mascot("writing") and mascot("erasing") are each 8 pictures in a row (he steps, his trunk
+// strokes), shown one after the other. The chalk leaves falling dust; the eraser leaves a smear that fades.
 // His speed, as milliseconds for the whole width of the board: wiping, writing, and stepping back to his place.
 // Slow enough to see the eraser and the chalk in his trunk (at less than half of this it was over before one could look).
 const WIPE = 850, WRITE = 1400, ASIDE = 600;
@@ -505,9 +507,9 @@ function deck(o) {
   view(`
     ${topBar(bar(1, n), starPill())}
     <div class="board">
-      <div class="deck">${o.cards.map((c, k) => `<div class="card fc" data-k="${k}" data-pos="3">${c.html}</div>`).join("")}</div>
+      <div class="deck"><i class="smear"></i>${o.cards.map((c, k) => `<div class="card fc" data-k="${k}" data-pos="3">${c.html}</div>`).join("")}</div>
       <div class="tray" aria-hidden="true"><i></i><i></i><i></i></div>
-      <div class="teacher" aria-hidden="true"><span>${mascot()}${mascot("write")}${mascot("erase")}<b class="dust"></b></span></div>
+      <div class="teacher" aria-hidden="true"><span>${mascot()}<i class="reel write">${mascot("writing")}</i><i class="reel erase">${mascot("erasing")}</i><b class="dust"></b></span></div>
     </div>
     <div class="row">
       <button class="wide blue" data-a="prev">${LEFT}</button>
@@ -526,6 +528,8 @@ function deck(o) {
   });
   const g = gen;      // (if the person has left this screen meanwhile, gen has moved on and he stops)
   const board = $app.querySelector(".board"), teacher = board.querySelector(".teacher"), dust = board.querySelector(".dust"), cards = [...board.querySelectorAll(".fc")];
+  const smear = board.querySelector(".smear"), deckBox = board.querySelector(".deck");
+  let puffing = 0;
   const shown = () => cards.find(el => el.dataset.pos === "0");
   // "How far": 0 = he stands at the right and the whole card shows, 1 = he is at the left end and the board is empty.
   const walk = far => `translateX(${-100 * far}%)`;
@@ -542,41 +546,95 @@ function deck(o) {
     const stops = [0, ...knots.map(k => (k[0] - from) / (to - from)).filter(t => t > 0 && t < 1), 1].sort((a, b) => a - b);
     return stops.map(t => ({ offset: t, ...look(at(from + (to - from) * t)) }));
   }
-  // The things on a card. For each: "from" and "to" are how far he is when the chalk reaches its right end and its left end.
-  // A picture is stuck on (or plucked off) as the chalk passes its middle; writing is there up to the chalk and not beyond.
-  function parts(card) {
+  // The things on a card. For each: "from" and "to" are how far he is when its right end is finished and when its left end is reached.
+  // A picture is stuck on (or plucked off) as the chalk passes its middle. Writing is there up to the chalk and not beyond,
+  // with a soft end 14px long: in style.css the writing has a mask that fades out at its right end, and here the mask is made
+  // as long as the part that is written. While the chalk is over the letters themselves, the soft end is exactly under it.
+  function chalkAt(card) {          // for a card: how far he is when the chalk is at x (on the screen), and the other way round
     const box = card.getBoundingClientRect(), gap = (box.width - teacher.offsetWidth) / 2;       // the chalk stops this far from each side (see .teacher in style.css)
-    const farAt = x => Math.min(1, Math.max(0, (box.right - gap - x) / (box.width - 2 * gap)));   // how far he is when the chalk is at x
+    return { farAt: x => Math.min(1, Math.max(0, (box.right - gap - x) / (box.width - 2 * gap))), xAt: f => box.right - gap - f * (box.width - 2 * gap) };
+  }
+  const masked = v => ({ maskSize: `${v[0]}px 100%`, webkitMaskSize: `${v[0]}px 100%` });
+  function parts(card) {
+    const { farAt } = chalkAt(card);
     return [...card.querySelectorAll(":scope > :not(.photo):not(.pair):not(.speak), .photo, .half")].map(el => {      // (the listen buttons stay: they are the same on every card)
       const r = el.getBoundingClientRect();
       if (el.matches(".photo, .half")) {
         const lo = Math.min(.76, Math.max(0, farAt((r.left + r.right) / 2) - .12));
         return { el, from: lo, to: lo + .24, knots: [[lo, [1, 1]], [lo + .09, [1.07, 1]], [lo + .15, [.85, 1]], [lo + .24, [.4, 0]]], look: v => ({ scale: v[0], opacity: v[1] }) };
       }
-      const ink = document.createRange();          // where the writing itself begins and ends (the box around it is wider)
-      ink.selectNodeContents(el);
-      const inkBox = ink.getBoundingClientRect(), a = farAt(r.right), b = Math.max(a + .01, farAt(r.left));
-      return { el, from: inkBox.width ? farAt(inkBox.right) : 1, to: inkBox.width ? Math.min(1, farAt(inkBox.left) + .04) : 0,
-        knots: [[a, [0]], [b, [r.width]]], look: v => ({ clipPath: `inset(0 ${v[0]}px 0 0)` }) };
+      const range = document.createRange();        // where the letters themselves begin and end (the box around them is wider)
+      range.selectNodeContents(el);
+      const ink = range.getBoundingClientRect();
+      if (!ink.width) return { el, from: 1, to: 0, knots: [[0, [r.width + 14]], [1, [r.width + 14]]], look: masked };
+      const a = farAt(ink.right + 9), b = Math.max(a + .01, farAt(ink.left - 5));      // the chalk a little past the last letter, and just before the first
+      return { el, ink, from: a, to: Math.min(1, b + .01), knots: [[0, [r.width + 14]], [a, [ink.right + 14 - r.left]], [b, [ink.left - r.left]], [1, [0]]], look: masked };
     });
   }
   const span = card => { const ps = parts(card); return [Math.min(1, ...ps.map(p => p.from)), Math.max(.3, ...ps.map(p => p.to))]; };   // where the things on a card begin and end
+  // What the eraser leaves: a pale smear where the writing was. It shows from the right, up to where the eraser has been, and
+  // when he writes again it goes away under the chalk in the same way. smudge says how long it is for each "how far".
+  let smudge = null;
+  function lay(card, reach = Infinity) {       // reach: nothing was written to the right of this x (he was stopped in the middle of writing)
+    const inks = parts(card).filter(p => p.ink).map(p => p.ink), home = deckBox.getBoundingClientRect(), { farAt } = chalkAt(card);
+    const l = Math.min(...inks.map(r => r.left)) - 18, r = Math.min(reach, Math.max(...inks.map(r => r.right)) + 18), t = Math.min(...inks.map(r => r.top)) - 8, b = Math.max(...inks.map(r => r.bottom)) + 8;
+    smudge = inks.length && r - l > 40 ? [[farAt(r + 4), [0]], [Math.max(farAt(r + 4) + .01, farAt(l - 20)), [r - l + 24]]] : null;
+    if (smudge) Object.assign(smear.style, { left: l - home.left + "px", top: t - home.top + "px", width: r - l + "px", height: b - t + "px" });
+  }
   // He goes on from wherever he is right now, so tapping again while he is busy never makes him jump.
   function sweep(to, whole, easing, then, from = far()) {
-    const how = { duration: Math.max(60, whole * Math.min(.8, Math.abs(to - from))), easing, fill: "both" }, card = shown();   // (a long sentence gets no more time than four fifths of the board: he hurries a little)
+    const how = { duration: Math.max(60, whole * Math.min(.8, Math.abs(to - from))), easing, fill: "both" }, card = shown(), act = board.dataset.act;   // (a long sentence gets no more time than four fifths of the board: he hurries a little)
     moves.forEach(m => m.cancel());
     moves = [teacher.animate({ transform: [walk(from), walk(to)] }, how)];
     if (card && from !== to) {
-      for (const p of parts(card)) moves.push(p.el.animate(steps(p.knots, from, to, p.look), how));
-      if (board.dataset.act === "erase") { const at = span(card)[0]; moves.push(dust.animate(steps([[at - .03, [0]], [at + .03, [1]]], from, to, v => ({ opacity: v[0] })), how)); }   // dust only where there is something to wipe
+      const ps = parts(card);
+      for (const p of ps) moves.push(p.el.animate(steps(p.knots, from, to, p.look), how));
+      if (act === "erase") {                   // the glow of dust at the eraser: only while there is something under it
+        const at = Math.min(1, ...ps.map(p => p.from)), end = Math.max(at + .08, ...ps.map(p => p.to));
+        moves.push(dust.animate(steps([[at - .03, [0]], [at + .03, [1]], [end - .05, [1]], [end, [0]]], from, to, v => ({ opacity: v[0] })), how));
+      }
+      if (smudge) {
+        moves.push(smear.animate(steps(smudge, from, to, masked), how));
+        if (act === "aside") moves.push(smear.animate({ opacity: [1, 0] }, how));      // what is left of it goes as he steps back
+      }
     }
     moves[0].onfinish = () => { if (g === gen) then(); };
     return how.duration;
   }
+  // Chalk dust in the air (drawn by ".mote" in style.css). While he wipes, small clouds are left behind the eraser. While he
+  // writes, grains fall from under the lines he is writing: never among the letters, where they could be read as Lao marks.
+  function puff(kind) {
+    clearTimeout(puffing);
+    for (const m of board.querySelectorAll(".mote")) m.animate({ opacity: 0 }, { duration: 150, fill: "forwards" }).onfinish = () => m.remove();   // what is still in the air goes quickly
+    const inks = kind === "write" && shown() ? parts(shown()).filter(p => p.ink).map(p => p.ink) : [];
+    const band = inks.length ? { l: Math.min(...inks.map(r => r.left)) - 6, r: Math.max(...inks.map(r => r.right)) + 10, floor: Math.max(...inks.map(r => r.bottom)) + 5 } : null;
+    if (!kind || (kind === "write" && !band)) return;
+    const next = () => {
+      if (g !== gen) return;
+      puffing = setTimeout(next, kind === "erase" ? 60 + Math.random() * 90 : 130 + Math.random() * 90);
+      const home = board.getBoundingClientRect(), at = dust.getBoundingClientRect(), x = at.left + at.width / 2, mote = document.createElement("i");
+      if (kind === "erase" ? getComputedStyle(dust).opacity < .5 : x < band.l || x > band.r) return;      // nothing under the eraser, or the chalk is not on the writing
+      mote.className = "mote " + kind;
+      if (kind === "erase") {
+        const w = 18 + Math.random() * 22;
+        Object.assign(mote.style, { width: w + "px", height: w * (.5 + Math.random() * .25) + "px", left: x - home.left - w / 2 + (Math.random() - .5) * 22 + "px", top: at.top + at.height / 2 - home.top - w * .3 + (Math.random() - .5) * 24 + "px" });
+      } else Object.assign(mote.style, { left: x - home.left + (Math.random() - .5) * 8 + "px", top: Math.max(at.top + at.height * .3, band.floor) - home.top + "px" });
+      mote.style.setProperty("--dx", (Math.random() - .5) * 14 + "px");
+      mote.onanimationend = () => mote.remove();
+      board.append(mote);
+    };
+    next();
+  }
+  const turnRound = el => el.animate({ scale: ["0.12 1", "1 1"] }, { duration: 170, easing: "cubic-bezier(.2, .7, .3, 1)" });      // a quick turn on the spot
   // He wipes only as far as there is something on the board (or as far as the next card will need).
   function wipe(turn) {
+    const was = board.dataset.act;
+    if (!was) turnRound(board.querySelector(".reel.erase"));         // he was facing us: he turns his back
+    // A new smear, unless he was already wiping or was writing over one (then that one stays where it is).
+    if (!(smudge && (was === "erase" || was === "write"))) lay(shown(), was === "write" ? chalkAt(shown()).xAt(far()) + 8 : Infinity);
     board.dataset.act = "erase";
     sfx("wipe", sweep(turn, WIPE, "cubic-bezier(.35, .1, .75, .75)", write));       // slow start, quick at the turn
+    puff("erase");
   }
   function write(from) {
     cards.forEach((el, k) => { el.dataset.pos = k === i ? 0 : 3; });
@@ -586,11 +644,15 @@ function deck(o) {
     sfx("chalk", sweep(all, WRITE, "cubic-bezier(.25, .25, .5, 1)", () => {
       say(o.cards[i].say);                 // the last letter is on the board: he says it, and steps back to his place
       board.dataset.act = "aside";
+      puff();
       sweep(0, ASIDE, "cubic-bezier(.4, 0, .4, 1)", () => {
         moves.forEach(m => m.cancel()); moves = [];
-        board.dataset.act = "";            // he turns round to us
+        smudge = null;
+        delete board.dataset.act;          // he turns round to us
+        turnRound(teacher.querySelector(".drawn"));
       });
     }, from));
+    puff("write");
   }
   function go(k) {
     const old = shown();

@@ -3,8 +3,10 @@
   - the yellow glow is drawn around the lit parts (name.mask.png)
   - the picture is shrunk to half its rendered size, which makes the edges smooth
 It also says which pictures touch the edge of their frame, because those look cut off in the app.
+Pictures named "something.f0", "something.f1" and so on are the steps of one movement: they are put side by side,
+in that order, into one long picture "something.webp" (the app shows one step at a time).
 Run:  python3 tools/blender/glow.py <folder with the renders> <folder to save into> [prefix for the file names]"""
-import os, sys
+import os, re, sys
 from PIL import Image, ImageFilter, ImageChops
 
 src, out = sys.argv[1], sys.argv[2]
@@ -37,7 +39,7 @@ def touches(alpha):
     sides = dict(top=(0, 0, w, 3), bottom=(0, h - 3, w, h), left=(0, 0, 3, h), right=(w - 3, 0, w, h))
     return [name for name, box in sides.items() if alpha.crop(box).getextrema()[1] > 40]
 
-cut = []
+cut, reels = [], {}
 for f in sorted(os.listdir(src)):
     if not f.endswith(".mask.png"): continue
     name = f[:-9]
@@ -55,5 +57,13 @@ for f in sorted(os.listdir(src)):
     floor = os.path.join(src, name + ".shadow.png")
     if os.path.exists(floor): pic = Image.alpha_composite(shadow_layer(floor, pic.size), pic)
     w = round(pic.width * HEIGHT / pic.height)
-    pic.resize((w, HEIGHT), Image.LANCZOS).save(os.path.join(out, prefix + name + ".webp"), quality=90, method=6)
+    small = pic.resize((w, HEIGHT), Image.LANCZOS)
+    step = re.fullmatch(r"(.+)\.f(\d+)", name)
+    if step: reels.setdefault(step.group(1), {})[int(step.group(2))] = small
+    else: small.save(os.path.join(out, prefix + name + ".webp"), quality=90, method=6)
+for name, steps in reels.items():
+    w = steps[0].width
+    strip = Image.new("RGBA", (w * len(steps), HEIGHT), (0, 0, 0, 0))
+    for k in sorted(steps): strip.paste(steps[k], (k * w, 0))
+    strip.save(os.path.join(out, prefix + name + ".webp"), quality=90, method=6)
 if cut: print("TOUCHING THE EDGE (move the camera in render.py):", "; ".join(cut))

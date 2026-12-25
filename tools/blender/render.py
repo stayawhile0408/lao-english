@@ -504,16 +504,20 @@ def road(x, w, lit):
     if w > .8:
         for y in (-1.3, -.45, .4, 1.25): block((x, y, .03), (.07, .42, .012), 0, "#ffffff", lit)
 TRUNK_UP = [(0, -.82, -.08), (0, -1.22, .25), (.2, -1.3, .85), (.3, -1.12, 1.4), (.1, -.95, 1.8)]      # the trunk held up over the head (to write on the board)
-def elephant(lit=1, glasses=False, trunk_up=False, oh=False):
-    """Nong Chang, the app's own elephant (just the head)."""
+def trunk_up(dx=0, dz=0):
+    """The raised trunk with its tip moved sideways (dx) and up (dz): the lower parts follow a little."""
+    return [(x + dx * w, y, z + dz * w) for (x, y, z), w in zip(TRUNK_UP, (0, .08, .32, .68, 1))]
+def elephant(lit=1, glasses=False, trunk_up=None, oh=False, flap=0):
+    """Nong Chang, the app's own elephant (just the head).
+    trunk_up: the points of a raised trunk (from trunk_up()). flap: how far the ears are spread, for a moving picture."""
     c, c2, ear = "#8ecae6", "#5fa8d3", "#ffc8dd"
     for s in (-1, 1):
-        ball((s * 1.02, .12, .12), .62, c2, lit, scale=(1, .32, 1.22))
-        ball((s * 1.0, .0, .08), .42, ear, lit, scale=(1, .3, 1.25))
+        ball((s * (1.02 + flap * .5), .12, .12), .62, c2, lit, scale=(1 + flap, .32, 1.22))
+        ball((s * (1.0 + flap * .5), .0, .08), .42, ear, lit, scale=(1 + flap, .3, 1.25))
     ball((0, 0, 0), 1, c, lit, scale=(1, .92, .95))
     line([(-.06, -.05, .92), (.0, -.1, 1.12), (.14, -.05, 1.02)], .03, c2, lit)
     pts = [(0, -.82, -.08), (0, -1.05, -.5), (0, -1.02, -1.0), (.12, -.92, -1.32), (.42, -.9, -1.38), (.6, -.92, -1.16)]
-    if trunk_up: line(TRUNK_UP, .27, c, lit, radii=[1.05, 1, .92, .84, .76])
+    if trunk_up: line(trunk_up, .27, c, lit, radii=[1.05, 1, .92, .84, .76])
     else: line(pts, .27, c, lit, radii=[1.05, 1, .95, .86, .78, .7])
     for s in (-1, 1):
         ball((s * .44, -.83, .12), .135, "#023047", lit, scale=(1, .5, 1.15), rough=.2)
@@ -529,14 +533,18 @@ def elephant(lit=1, glasses=False, trunk_up=False, oh=False):
             done(bpy.context.object, mat("#023047", lit, .3), lit)
         line([(-.21, -1.0, .19), (0, -1.06, .27), (.21, -1.0, .19)], .028, "#023047", lit)
 
-def teacher(pose="teach", lit=1):
+def teacher(pose="teach", lit=1, step=0):
     """Nong Chang the teacher: the elephant standing up like a person, in a red jumper and round glasses.
     pose: "teach" (a pointer in one hand, a book in the other), "cheer" (both arms up), "wave",
     "oops" (hands on his cheeks and a round mouth, for a wrong answer: surprised, not cross),
     or "write" and "erase": his trunk held up over his head with a piece of chalk or the board eraser in it.
     Those two are shown from behind in the lessons, where he stands at the chalkboard, so he also has a tail.
     (The trunk and not an arm, because it puts the chalk above the middle of him: he can then reach both ends
-    of the board without stepping off the side of a phone screen.)"""
+    of the board without stepping off the side of a phone screen.)
+    step: for "write" and "erase", how far he is through one round of his movement (0 to 1). In one round he takes
+    two steps and makes two strokes with the chalk (up and down) or the eraser (to and fro); his tail swings once."""
+    turn = 2 * math.pi * step
+    lift = {s: .2 * max(0, math.sin(turn + (0 if s == 1 else math.pi))) for s in (-1, 1)} if pose in ("write", "erase") else {-1: 0, 1: 0}
     c, nail, jumper, band = "#8ecae6", "#eef8fe", PINK, YELLOW        # red shows up on the yellow Continue button; yellow did not
     by = .1                                                             # the body stands a little behind the face
     def ring(z, r, thick, color, squash=.86):
@@ -545,9 +553,10 @@ def teacher(pose="teach", lit=1):
         o.scale = (1, squash, 1)
         done(o, mat(color, lit), lit)
     for s in (-1, 1):                                                   # legs, feet, toenails
-        tube((s * .34, by, -2.2), (s * .34, by, -2.72), .26, c, lit, ends=False)
-        ball((s * .36, by - .1, -2.8), .31, c, lit, scale=(1.05, 1.3, .6))
-        for k in (-1, 0, 1): ball((s * .36 + k * .15, by - .47 + abs(k) * .05, -2.88), .075, nail, lit, scale=(1, .7, .9))
+        up = lift[s]
+        tube((s * .34, by, -2.2), (s * .34, by, -2.72 + up), .26, c, lit, ends=False)
+        ball((s * .36, by - .1, -2.8 + up), .31, c, lit, scale=(1.05, 1.3, .6))
+        for k in (-1, 0, 1): ball((s * .36 + k * .15, by - .47 + abs(k) * .05, -2.88 + up), .075, nail, lit, scale=(1, .7, .9))
     ball((0, by, -1.66), .8, c, lit, scale=(1, .86, 1))                 # the body, which shows under the jumper
     cut(ball((0, by, -1.66), .83, jumper, lit, scale=(1, .86, 1)), (0, by, -1.2), (3, 3, 2))        # the jumper ends at its orange edge
     ball((0, by, -1.2), .62, jumper, lit, scale=(1.08, .88, .8))        # the chest
@@ -575,14 +584,17 @@ def teacher(pose="teach", lit=1):
     elif pose in ("write", "erase"):
         arm(1, (.98, 0, -1.72))
         arm(-1, (-.98, 0, -1.72))
-        tip = Vector(TRUNK_UP[-1])
-        d = (tip - Vector(TRUNK_UP[-2])).normalized()
+        stroke = 2 * turn                                                   # two strokes in one round
+        trunk = trunk_up(.07 * math.sin(stroke), .2 * math.cos(stroke)) if pose == "write" else trunk_up(.26 * math.sin(stroke), .05 * math.cos(stroke))
+        tip = Vector(trunk[-1])
+        d = (tip - Vector(trunk[-2])).normalized()
         if pose == "write": tube(tip + d * .05, tip + d * .62, .075, "#ffffff", lit, rough=.9)                # the chalk
         else:
             block(tip + Vector((0, .02, .27)), (.7, .16, .42), .035, WOOD, lit)                               # the eraser: wood, with felt underneath
             block(tip + Vector((0, -.12, .27)), (.7, .12, .42), .035, "#46566b", lit, rough=.95)
-        line([(0, by + .6, -2.05), (.1, by + .9, -2.2), (.3, by + 1.05, -2.0)], .06, c, lit, radii=[1.2, 1, .8])                         # the tail
-        ball((.33, by + 1.08, -1.95), .11, "#5fa8d3", lit)
+        sw = .2 * math.sin(turn)                                            # the tail swings
+        line([(0, by + .6, -2.05), (.06 + sw * .45, by + .9, -2.2), (.16 + sw, by + 1.05, -2.0)], .06, c, lit, radii=[1.2, 1, .8])
+        ball((.18 + sw * 1.1, by + 1.08, -1.95), .11, "#5fa8d3", lit)
     elif pose == "oops":                                                # both hands up to his cheeks
         arm(1, (.95, -.6, -.5))
         arm(-1, (-.95, -.6, -.5))
@@ -593,7 +605,8 @@ def teacher(pose="teach", lit=1):
     else:
         arm(1, (1.2, -.2, -.6))
         arm(-1, (-.98, 0, -1.72))
-    elephant(lit, glasses=True, trunk_up=pose in ("write", "erase"), oh=pose == "oops")
+    if pose in ("write", "erase"): elephant(lit, glasses=True, trunk_up=trunk, flap=.05 * math.sin(turn * 2 + 1))
+    else: elephant(lit, glasses=True, oh=pose == "oops")
 
 # ---------- the pictures ----------
 P, GROUND = {}, {}
@@ -704,11 +717,14 @@ pic("mascot", (.28, 0, -.95), **TEACHER)(lambda: teacher("teach"))
 pic("mascot-cheer", (0, 0, -.92), **TEACHER)(lambda: teacher("cheer"))
 pic("mascot-wave", (0, 0, -.95), **TEACHER)(lambda: teacher("wave"))
 pic("mascot-oops", (0, 0, -.95), **TEACHER)(lambda: teacher("oops"))
-# From behind, at the chalkboard. These two pictures are taller (the trunk is up), with the floor at the same place:
+# From behind, at the chalkboard: two moving pictures, 8 pictures each ("mascot-writing.f0" to ".f7"), which
+# glow.py puts side by side into one long picture (art-mascot-writing.webp); the app shows them one after the other.
+# They are taller than the other mascot pictures (the trunk is up), with the floor at the same place:
 # 6.2 across instead of 4.75, so the app shows them 6.2 / 4.75 = 1.305 times as big (style.css, ".teacher").
-BOARD = dict(center=(0, 0, -.225), width=6.2, up=5, around=-8, ground=-2.99)
-pic("mascot-write", **BOARD)(lambda: group(lambda: teacher("write"), turn=180))
-pic("mascot-erase", **BOARD)(lambda: group(lambda: teacher("erase"), turn=180))
+BOARD, REEL = dict(center=(0, 0, -.225), width=6.2, up=5, around=-8, ground=-2.99), 8
+for pose, name in (("write", "writing"), ("erase", "erasing")):
+    for k in range(REEL):
+        pic(f"mascot-{name}.f{k}", **BOARD)(lambda pose=pose, k=k: group(lambda: teacher(pose, step=k / REEL), turn=180))
 pic("mascot-head", (0, -.3, -.25), 3.45)(lambda: elephant(1, glasses=True))        # for the app icon
 
 for name, make in P.items():
