@@ -7,9 +7,33 @@
 html, body { margin: 0; height: 100%; overflow-x: clip; }
 body {
   font-family: "Baloo 2", "Noto Sans Lao", system-ui, sans-serif;
-  background: linear-gradient(180deg, #bde0fe 0%, var(--cream) 60%);
+  background: #e6f5ea;
   color: var(--navy); min-height: 100vh;
 }
+/* The jungle behind everything. It stays in place while the page scrolls. The pictures are pics/bg-*.webp,
+   made by tools/make-art.sh: far hills that repeat sideways along the bottom, and plants in the corners. */
+.jungle { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  background: linear-gradient(180deg, #bfe5f8 0%, #dcf2f1 46%, #eef8e6 100%); }
+.jungle i { position: absolute; background: center / contain no-repeat; }
+.jungle .far { left: 0; right: 0; bottom: 0; height: min(42%, 400px); background: url(pics/bg-far.webp) center bottom / auto 100% repeat-x; }
+/* The corner plants sway a little, each around its own corner. They start a bit outside the screen (--out),
+   so their cut sides never swing into view. */
+.jungle { --out: -2.4vmin; }
+.jungle .left, .jungle .right { bottom: var(--out); width: min(46vw, 48vh, 520px); aspect-ratio: 1; }
+.jungle .left { left: var(--out); background-image: url(pics/bg-left.webp); transform-origin: 0 100%; animation: sway 9s ease-in-out infinite alternate; }
+.jungle .right { right: var(--out); background-image: url(pics/bg-right.webp); transform-origin: 100% 100%; animation: sway 11s ease-in-out -4s infinite alternate-reverse; }
+/* Leaves hanging from the top corners: only where there is room beside the lesson (tablets and wider).
+   The right one is the same picture, turned over like a page. */
+.jungle .vines { display: none; top: var(--out); left: var(--out); width: min(30vw, 40vh, 420px); aspect-ratio: 1; background-image: url(pics/bg-vines.webp);
+  transform-origin: 0 0; animation: sway 8s ease-in-out -2s infinite alternate; }
+.jungle .vines.two { left: auto; right: var(--out); transform-origin: 100% 0; animation: sway-turned 10s ease-in-out -6s infinite alternate; }
+@media (min-width: 900px) { .jungle .vines { display: block; } }
+@keyframes sway { from { transform: rotate(-1.1deg); } to { transform: rotate(1.1deg); } }
+@keyframes sway-turned { from { transform: rotate(1.1deg) translateX(-100%) scaleX(-1); } to { transform: rotate(-1.1deg) translateX(-100%) scaleX(-1); } }
+@media (prefers-reduced-motion: reduce) { .jungle .left, .jungle .right, .jungle .vines { animation: none; } .jungle .vines.two { transform: translateX(-100%) scaleX(-1); } }
+/* Words that lie straight on the jungle get a soft light edge, so they stay easy to read over leaves. */
+h2, .prompt, .about, .cap, .hero .tr { text-shadow: 0 1px 2px #fff, 0 0 9px #fff, 0 0 16px rgba(255, 255, 255, .85); }
+.prompt .card, .prompt button { text-shadow: none; }
 /* .tr = text in the learner's own language. Its font comes from the language pack. */
 .tr { font-family: var(--tr-font, "Noto Sans Lao"), "Baloo 2", sans-serif; line-height: 1.6; }
 #app { max-width: 720px; margin: 0 auto; padding: 16px 16px calc(32px + env(safe-area-inset-bottom)); }
@@ -29,7 +53,7 @@ button { font: inherit; color: inherit; border: none; cursor: pointer; }
 
 /* Mascot header */
 .hero { text-align: center; margin: 8px 0 18px; }
-.hero .mascot { font-size: 104px; line-height: 1; display: inline-block; animation: bob 3s ease-in-out infinite; }
+.hero .mascot { font-size: 128px; line-height: 1; display: inline-block; animation: bob 3s ease-in-out infinite; }
 .hero h1 { margin: 0; font-size: 34px; color: var(--orange); text-shadow: 0 3px 0 #fff; }
 .hero .tr { font-size: 18px; }
 @keyframes bob { 50% { transform: translateY(-6px); } }

@@ -22,7 +22,8 @@ function pic(p) {
   return emo(p);
 }
 
-// Nong Chang, the mascot: the app's own little elephant.
 // The big picture behind a Find It scene (pics/scene-<id>.webp, made by tools/make-art.sh).
 function scenePic(id) { return `pics/scene-${id}.webp?v=${typeof ART_V !== "undefined" ? ART_V : 0}`; }
-function mascot() { return art("mascot", "Nong Chang"); }
+// Nong Chang, the mascot: the app's own little elephant, who is the teacher.
+// mascot() points at something with a stick; mascot("cheer") has both arms up, mascot("wave") waves, mascot("head") is only the head.
+function mascot(pose) { return art(pose ? "mascot-" + pose : "mascot", "Nong Chang"); }

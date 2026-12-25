@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageOps, ImageChops
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 out = sys.argv[1]
 prefix = sys.argv[2] if len(sys.argv) > 2 else ""
-BIG, SIZE = 768, 384            # drawn large, then shrunk, which makes the edges smooth
+BIG, SIZE = 1024, 512           # drawn large, then shrunk, which makes the edges smooth
 U = BIG / 100
 GLOW = (255, 183, 3)
 os.makedirs(out, exist_ok=True)
@@ -27,10 +27,11 @@ def put(to, img, x, y, size):
     s = round(size * U)
     to.alpha_composite(img.resize((s, s), Image.LANCZOS), (round(x * U), round(y * U)))
 def faded(img):
-    """Gray and pale: for the things the word is not about."""
-    r, g, b, a = img.split()
-    gray = ImageOps.grayscale(img).point(lambda v: round(150 + v * .36))
-    return Image.merge("RGBA", (gray, gray, gray, a.point(lambda v: round(v * .75))))
+    """Light gray with a little blue, like the unpainted clay in the rendered pictures: for the things the word is not about."""
+    a = img.getchannel("A")
+    gray = ImageOps.grayscale(img)
+    r, g, b = (gray.point(lambda v, add=add: round(166 + add + v * .3)) for add in (-5, -1, 5))
+    return Image.merge("RGBA", (r, g, b, a.point(lambda v: round(v * .92))))
 def glowing(img, width=11):
     """The same picture with a yellow glow around everything in it."""
     a = img.getchannel("A")
@@ -49,7 +50,7 @@ def bars(to, lines, color):
 def save(name, *layers):
     img = layer()
     for l in layers: img = Image.alpha_composite(img, l)
-    img.resize((SIZE, SIZE), Image.LANCZOS).save(os.path.join(out, prefix + name + ".webp"), quality=88, method=4)
+    img.resize((SIZE, SIZE), Image.LANCZOS).save(os.path.join(out, prefix + name + ".webp"), quality=90, method=6)
 
 APPLE, BANANA, BALLOON = emoji("🍎"), emoji("🍌"), emoji("🎈")
 def spots(img, where, size):
@@ -57,7 +58,7 @@ def spots(img, where, size):
     for x, y in where: put(l, img, x, y, size)
     return l
 GRID6 = [(8, 20), (36, 20), (64, 20), (8, 51), (36, 51), (64, 51)]
-PILE = [(50, 12), (37, 36), (63, 36), (24, 60), (50, 60), (76, 60)]
+PILE = [(52, 14), (40.5, 36), (63.5, 36), (29, 58), (52, 58), (75, 58)]       # leaves room at the sides for the glow
 
 # how many, how much
 save("many", spots(APPLE, [(3 + 32 * (i % 3), 3 + 32 * (i // 3)) for i in range(9)], 30))
@@ -65,8 +66,8 @@ l = layer(); ring(l, 3, 14, 94, 72)
 save("all", l, spots(APPLE, GRID6, 28))
 l = layer(); ring(l, 3, 14, 62, 41)
 save("some", spots(faded(APPLE), GRID6[2:], 28), l, spots(APPLE, GRID6[:2], 28))
-save("more", spots(faded(APPLE), [(0, 60)], 24), glowing(spots(APPLE, PILE, 24)))
-save("less", glowing(spots(APPLE, [(0, 60)], 24)), spots(faded(APPLE), PILE, 24))
+save("more", spots(faded(APPLE), [(3, 58)], 21), glowing(spots(APPLE, PILE, 21)))
+save("less", glowing(spots(APPLE, [(3, 58)], 21)), spots(faded(APPLE), PILE, 21))
 l = layer(); ring(l, 3, 24, 94, 52)
 both = layer(); put(both, APPLE, 9, 30, 40); put(both, BANANA, 51, 30, 40)
 save("both", l, both)

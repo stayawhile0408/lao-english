@@ -14,7 +14,7 @@ It is a plain web page with no build step: open `index.html` through any web ser
 | `app.js` | The app: screens, lessons, review, games, stars. |
 | `pictures.js` | The code that shows pictures. |
 | `art.js` | The list of the app's own 3D pictures (family, body parts, in/on/under, opposites, amounts, the mascot). Written by `tools/make-art.sh`. Used in the course as `"art:arm"`. |
-| `pics/` | One picture file per emoji the course uses (Fluent Emoji 3D by Microsoft, MIT license: see `pics/LICENSE`), plus the app's own pictures (`art-*.webp`). |
+| `pics/` | One picture file per emoji the course uses (Fluent Emoji 3D by Microsoft, MIT license: see `pics/LICENSE`), plus the app's own pictures (`art-*.webp`), the Find It backgrounds (`scene-*.webp`) and the jungle behind the app (`bg-*.webp`). |
 | `audio/` | One voice clip per English word, phrase and conversation line. |
 | `check.html` | A page where a native speaker can check and correct every translation. |
 | `sw.js`, `manifest.json`, `icons/` | Make the app installable and usable without internet. |
@@ -64,10 +64,25 @@ The first screen then shows a "My language" choice. Pictures, voice clips, lesso
 
 Words that no emoji shows well have their own 3D pictures, made with Blender so they match the emoji.
 `tools/make-art.sh` renders them all (`tools/blender/render.py` holds the models: people, a face, a hand,
-a box and a ball...), adds a yellow glow around the part the word is about, builds a few more from emoji
-pictures (`tools/blender/compose.py`), makes the backgrounds of the Find It scenes (`pics/scene-*.webp`), remakes the app icons from the elephant, and rewrites `art.js`.
-To change or add one, edit `render.py` and run `tools/make-art.sh name` (or with no name for all of them).
-Needs Blender (flatpak) and Python with Pillow.
+a box and a ball...), puts a soft shadow under the things that stand on the ground and a yellow glow around
+the part the word is about (`tools/blender/glow.py`), builds a few more from emoji pictures
+(`tools/blender/compose.py`), makes the backgrounds of the Find It scenes (`pics/scene-*.webp`) and the jungle
+behind the app (`pics/bg-*.webp`), remakes the app icons from the elephant's head, and rewrites `art.js`.
+To change or add one, edit `render.py` and run `tools/make-art.sh name` (or with no name for all of them;
+a jungle piece is called `bg-far`, `bg-left`, `bg-right` or `bg-vines`).
+Needs Blender (flatpak) and Python with Pillow. Every picture is rendered twice as large as it is saved,
+with soft light, so all of them take about a minute each on a slow PC (well over an hour in total)
+and a few minutes on a fast one. `glow.py` names any picture that touches the edge of its frame.
+
+**Nong Chang, the teacher.** The mascot is the elephant standing up like a person, in a red jumper and round
+glasses (`teacher()` in `render.py`). There are four pictures: `mascot` (pointing with a stick, a book under
+the arm), `mascot-cheer`, `mascot-wave` and `mascot-head`. In the app, `mascot()`, `mascot("cheer")`,
+`mascot("wave")` and `mascot("head")` in `pictures.js` show them.
+
+**The jungle.** Four pictures lie behind every screen (`.jungle` in `index.html` and `style.css`): far hills,
+palms and tree tops along the bottom (`bg-far`, which repeats sideways), bamboo and big leaves in the bottom
+left corner, a palm and wide leaves in the bottom right, and hanging leaves in the top corners on wide
+screens. The corner plants sway slowly; phones set to "reduce motion" keep them still.
 
 ## Voice clips
 

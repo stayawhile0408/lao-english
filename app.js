@@ -250,7 +250,7 @@ function profiles() {
     </button>`).join("");
   const langs = Object.keys(LANGS);
   view(`
-    <div class="hero"><div class="mascot">${mascot()}</div><h1>Nong Chang English</h1>${tr(L().appName || "")}</div>
+    <div class="hero"><div class="mascot">${mascot("wave")}</div><h1>Nong Chang English</h1>${tr(L().appName || "")}</div>
     ${bi("who", "prompt")}
     <div class="grid">${tiles}<button class="tile add" data-a="add"><span class="big">${emo("➕")}</span>${bi("add")}</button></div>
     ${langs.length > 1 ? `<h2>${bi("language")}</h2><div class="pick levels">${langs.map(k =>
@@ -776,7 +776,7 @@ function match(c) {
   view(`
     ${topBar(bi("findPairs"), starPill())}
     <div class="memory">${cards.map((cd, i) => `<button class="mcard" data-a="flip" data-i="${i}" aria-label="Card ${i + 1}">
-      <span class="mc-in"><span class="mc-face mc-back">${mascot()}</span><span class="mc-face mc-front">${face(cd)}</span></span>
+      <span class="mc-in"><span class="mc-face mc-back">${mascot("head")}</span><span class="mc-face mc-front">${face(cd)}</span></span>
     </button>`).join("")}</div>`, {
     back: c.back,
     flip: el => {
@@ -1192,7 +1192,7 @@ function finish(o) {
   const path = o.lesson ? pathOf(p) : [], nx = o.lesson && path[path.indexOf(o.lesson) + 1];
   view(`
     <div class="result card">
-      <div class="hero"><div class="mascot">${mascot()}</div></div>
+      <div class="hero"><div class="mascot">${mascot("cheer")}</div></div>
       ${o.plain ? "" : `<div class="starsBig">${stars3(stars)}</div>`}
       <h1>${bi("great")}</h1>
       ${o.top ? `<div class="points"><b>${o.score}</b>${bi("score")}</div>

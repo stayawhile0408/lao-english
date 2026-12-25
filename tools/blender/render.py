@@ -1,19 +1,22 @@
 """Renders the app's own 3D pictures with Blender: parts of the body, the family, where things are, opposites.
 Run it through tools/make-art.sh, which starts Blender without a window, then adds the yellow glow.
 
-For every picture two files are written into the folder given after "--":
-  name.png        the picture
-  name.mask.png   only the parts that should glow (the glow is drawn around them afterwards)
+For every picture these files are written into the folder given after "--":
+  name.png          the picture, drawn twice as large as it is saved, which makes the edges smooth
+  name.mask.png     only the parts that should glow (the glow is drawn around them afterwards)
+  name.shadow.png   only for pictures that stand on the ground: the soft shadow they throw on it
+tools/blender/glow.py puts the three together.
 
 Every shape has a `lit` setting: 0 = gray (not what the word is about), 1 = in color, 2 = in color with a glow.
 """
-import bpy, math, os, sys
-from mathutils import Vector
+import bpy, math, os, random, sys
+from mathutils import Matrix, Vector
 
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT = args[0] if args else "/tmp/art"
 ONLY = set(args[1].split(",")) if len(args) > 1 and args[1] else None
-SIZE = 512
+SIZE = int(args[2]) if len(args) > 2 else 1024          # a third word after "--" makes quick small test pictures, e.g. 256
+SAMPLES = 64 if SIZE >= 512 else 12
 os.makedirs(OUT, exist_ok=True)
 rad = math.radians
 
@@ -31,8 +34,8 @@ def gray_of(hexa):
     """The light gray used for the parts of a picture that are not the point of it."""
     n = int(hexa[1:], 16)
     lum = .3 * (n >> 16) + .59 * (n >> 8 & 255) + .11 * (n & 255)
-    v = round(236 - 2.2 * (255 - lum) ** .68)
-    return "#%02x%02x%02x" % (v, v, v)
+    v = round(238 - 1.45 * (255 - lum) ** .68)
+    return "#%02x%02x%02x" % (v - 5, v - 1, v + 5)        # a little blue in it, like unpainted clay
 
 mats = {}
 def mat(hexa, lit=1, rough=.5, shine=0, alpha=1, glow=0):
@@ -196,15 +199,20 @@ def stage(center, width, up=10, around=0, wide=1):
     s.render.image_settings.file_format = "PNG"
     s.render.image_settings.color_mode = "RGBA"
     s.view_settings.view_transform = "Standard"
-    try: s.eevee.taa_render_samples = 48
-    except Exception: pass
+    e = s.eevee
+    e.taa_render_samples = SAMPLES
+    # soft shadows, and darker creases where shapes meet (under a chin, between fingers)
+    for name, v in (("use_shadows", True), ("shadow_ray_count", 3), ("shadow_step_count", 8), ("use_raytracing", SIZE >= 512),
+                    ("use_fast_gi", True), ("fast_gi_method", "GLOBAL_ILLUMINATION"), ("fast_gi_resolution", "1"), ("fast_gi_distance", width * .5)):
+        try: setattr(e, name, v)
+        except Exception: pass
     w = bpy.data.worlds.new("world")
     s.world = w
     try: w.use_nodes = True
     except Exception: pass
     bg = w.node_tree.nodes["Background"]
-    bg.inputs[0].default_value = (1, .97, .95, 1)
-    bg.inputs[1].default_value = .42
+    bg.inputs[0].default_value = (.96, .97, 1, 1)
+    bg.inputs[1].default_value = .36
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     cam.data.type, cam.data.ortho_scale = "ORTHO", width * max(wide, 1)
     s.collection.objects.link(cam)
@@ -216,23 +224,47 @@ def stage(center, width, up=10, around=0, wide=1):
     def lamp(name, where, power, color, size):
         d = bpy.data.lights.new(name, "AREA")
         d.energy, d.color, d.size = power * (width / 2.4) ** 2, color, size * width / 2.4
+        try: d.use_shadow_jitter, d.shadow_jitter_overblur = True, 10
+        except Exception: pass
         o = bpy.data.objects.new(name, d)
         s.collection.objects.link(o)
         o.location = Vector(center) + Vector(where) * (width / 2.4)
         o.rotation_mode = "QUATERNION"
         o.rotation_quaternion = (Vector(center) - o.location).to_track_quat("-Z", "Y")
-    lamp("key", (-3, -5, 5), 380, (1, .97, .92), 5)
-    lamp("fill", (4, -4, 1), 90, (1, .84, .93), 6)
-    lamp("rim", (2, 5, 4), 300, (.8, .78, 1), 4)
+    lamp("key", (-3, -5, 5.5), 430, (1, .96, .9), 5)
+    lamp("fill", (4.5, -4, .5), 70, (1, .84, .93), 6)
+    lamp("rim", (2.5, 5, 4), 340, (.8, .8, 1), 4)
 
-def shoot(name):
+def shoot(name, ground=None):
+    """ground: the height of the floor the things stand on; None for things that hang in the air (a face, a hand)."""
     s = bpy.context.scene
+    things = [o for o in s.objects if o.type in ("MESH", "CURVE")]
     s.render.filepath = os.path.join(OUT, name + ".png")
     bpy.ops.render.render(write_still=True)
     # Second shot: everything that does not glow is cut out, so only the glowing parts are left.
-    for o in s.objects:
-        if o.type in ("MESH", "CURVE"): o.is_holdout = not o.get("glow", False)
+    for o in things: o.is_holdout = not o.get("glow", False)
+    s.eevee.taa_render_samples = min(SAMPLES, 16)
     s.render.filepath = os.path.join(OUT, name + ".mask.png")
+    bpy.ops.render.render(write_still=True)
+    if ground is None: return
+    # Third shot: only the floor, lit from straight above, with the things hidden but still throwing their shadow.
+    for o in things: o.is_holdout, o.visible_camera = False, False
+    for o in s.objects:
+        if o.type == "LIGHT": o.hide_render = True
+    s.world.node_tree.nodes["Background"].inputs[1].default_value = 0
+    bpy.ops.mesh.primitive_plane_add(size=400, location=(0, 0, ground))
+    floor = bpy.context.object
+    floor.data.materials.append(mat("#ffffff", 1, rough=1))
+    sun = bpy.data.lights.new("above", "SUN")
+    sun.energy, sun.angle = 2.2, rad(50)
+    try: sun.use_shadow_jitter, sun.shadow_jitter_overblur = True, 20
+    except Exception: pass
+    o = bpy.data.objects.new("above", sun)
+    s.collection.objects.link(o)
+    o.rotation_euler = (rad(-10), rad(6), 0)          # nearly straight down, so the shadow lies right under the feet
+    s.eevee.taa_render_samples = SAMPLES
+    s.render.resolution_percentage = 50
+    s.render.filepath = os.path.join(OUT, name + ".shadow.png")
     bpy.ops.render.render(write_still=True)
 
 # ---------- people ----------
@@ -295,7 +327,8 @@ def person(kind="boy", on=("plain",), back=False, hand=None):
     surf = lambda x, z, out=0: -math.sqrt(max(0, (hr + out) ** 2 - x * x - z * z))      # the front of the head at (x, z)
     for s in (-1, 1):
         ball((s * .14, surf(.14, 0) + .01, hz), .05, INK, f, scale=(1, .5, 1.25), rough=.2)
-        ball((s * .25, surf(.25, -.12) + .01, hz - .12), .075, "#ff8fa8", f, scale=(1, .3, .8))
+        ball((s * .14 + .017, surf(.14, 0) - .012, hz + .026), .015, "#ffffff", f, rough=.2)                  # a spark in the eye
+        if f: ball((s * .25, surf(.25, -.12) + .01, hz - .12), .075, "#ff8fa8", f, scale=(1, .3, .8))          # gray people have no blush: it looked like a bruise
         if p.get("glasses"):
             bpy.ops.mesh.primitive_torus_add(major_radius=.1, minor_radius=.014, location=(s * .14, surf(.14, 0) - .03, hz), rotation=(rad(90), 0, 0))
             done(bpy.context.object, mat(INK, f, .3), f)
@@ -312,7 +345,7 @@ def face(on=(), man=False, mouth="smile"):
     hl = L("hair")
     if not man: ball((0, .52, -.5), 1.02, HAIR, hl, scale=(1.1, .6, 1.22))
     tube((0, 0, -.8), (0, 0, -1.6), .33, SKIN2, L("neck"), ends=False)
-    block((0, .05, -2.05), (2.5, .95, 1.0), .42, BLUE if man else PINK, 0)
+    cut(ball((0, .05, -2.2), 1, BLUE if man else PINK, 0, scale=(1.28, .52, .74)), (0, 0, -1.6), (4, 4, 1.2))     # the shoulders: a dome with a flat bottom
     for s in (-1, 1):
         ball((s * .98, .05, -.05), .21, SKIN, L("ear"), scale=(.7, .6, 1))
         ball((s * 1.02, -.05, -.05), .1, SKIN2, L("ear"), scale=(.7, .5, 1))
@@ -327,8 +360,8 @@ def face(on=(), man=False, mouth="smile"):
     for s in (-1, 1):
         e = L("eye", "face")
         ball((s * .36, surf(.36, .0) + .02, .0), .15, INK, e, scale=(1, .5, 1.28), rough=.2)
-        ball((s * .36 + .055, surf(.36, .0) - .05, .07), .045, "#ffffff", 1 if e else 0, rough=.2)
-        ball((s * .58, surf(.58, -.34) + .03, -.34), .19, "#ff8fa8", L("cheek", "face"), scale=(1, .3, .85))
+        ball((s * .36 + .055, surf(.36, .0) - .05, .07), .045, "#ffffff", e, rough=.2)
+        if L("cheek", "face"): ball((s * .58, surf(.58, -.34) + .03, -.34), .19, "#ff8fa8", 2, scale=(1, .3, .85))
         b = L("eyebrow", "face")
         pts = [(s * (.36 + .2 * t), .37 - .07 * t * t) for t in (-1, -.5, 0, .5, 1)]
         line([(x, surf(x, z, .02), z) for x, z in pts], .048, HAIR, b)
@@ -353,33 +386,39 @@ def face(on=(), man=False, mouth="smile"):
 def hand(on=()):
     L = lambda *parts: 2 if any(x in on for x in parts) else 0
     whole = L("hand")
-    block((0, .02, -1.05), (.62, .34, 1.1), .15, SKIN2, 0)
-    block((0, 0, 0), (1.02, .34, 1.0), .16, SKIN, whole or L("palm"))
-    fingers = [("index", -.37, .78), ("middle", -.125, .92), ("ring", .125, .82), ("pinky", .37, .6)]
+    palm = whole or L("palm")
+    block((0, .03, -.74), (.58, .3, .56), .14, SKIN2, 0)                                    # the wrist
+    block((0, 0, .02), (1.04, .36, .9), .17, SKIN, palm)
+    ball((0, 0, -.36), .5, SKIN, palm, scale=(1.02, .36, .5))                               # the palm is round toward the wrist
+    ball((-.33, -.01, -.2), .3, SKIN, palm, scale=(.95, .6, 1.2), rot=(0, rad(-28), 0))     # the soft part under the thumb
     def nail(tip, d, lit):
-        mid = Vector(tip) - d * .06
-        ball((mid.x, -.1, mid.z), .09, "#ffe9dc", lit, scale=(.92, .35, 1.2), rot=(0, -math.atan2(d.x, d.z), 0))
-    for name, x, length in fingers:
-        a, b = Vector((x, 0, .42)), Vector((x * 1.3, 0, .42 + length))
-        lit = whole or L(name)
-        tube(a, b, .118, SKIN, lit)
+        mid = Vector(tip) - d * .05
+        ball((mid.x, -.095, mid.z), .085, "#ffe9dc", lit, scale=(.9, .35, 1.2), rot=(0, -math.atan2(d.x, d.z), 0), rough=.3)
+    def finger(a, b, r, lit):
+        """Thicker where it leaves the hand than at the tip."""
+        cone(a, b, r, r * .86, SKIN, lit)
+        ball(a, r, SKIN, lit)
+        ball(b, r * .86, SKIN, lit)
         nail(b, (b - a).normalized(), 2 if "nail" in on else lit)
-    a, b = Vector((-.42, 0, -.22)), Vector((-.98, 0, .3))
-    lit = whole or L("thumb")
-    tube(a, b, .135, SKIN, lit)
-    nail(b, (b - a).normalized(), 2 if "nail" in on else lit)
+    for name, x, length in [("index", -.37, .78), ("middle", -.125, .92), ("ring", .125, .82), ("pinky", .37, .6)]:
+        finger(Vector((x, 0, .4)), Vector((x * 1.32, 0, .42 + length)), .128, whole or L(name))
+    finger(Vector((-.4, 0, -.24)), Vector((-.98, 0, .3)), .15, whole or L("thumb"))
 
 # ---------- a foot ----------
 def foot(on=()):
+    """A foot standing on the ground, toes toward the camera."""
     L = lambda *parts: 2 if any(x in on for x in parts) else 0
-    tube((0, .5, .35), (0, .55, .95), .27, SKIN, 0, ends=False)
-    ball((0, .5, .3), .34, SKIN, L("foot"))
-    ball((0, -.05, .22), 1, SKIN, L("foot"), scale=(.42, .82, .22))
-    toes = [(-.25, -.8, .17), (-.03, -.9, .13), (.14, -.86, .115), (.27, -.78, .105), (.37, -.67, .095)]
-    for x, y, r in toes:
+    f = L("foot")
+    cone((0, .5, .4), (0, .56, 1.12), .25, .3, SKIN, 0)                 # the leg
+    ball((0, .56, 1.12), .3, SKIN, 0, scale=(1, 1, .5))
+    ball((0, .5, .38), .31, SKIN, f)                                    # the ankle
+    ball((0, .52, .2), .3, SKIN, f, scale=(1.02, 1.1, .68))             # the heel
+    ball((0, -.06, .2), 1, SKIN, f, scale=(.41, .82, .2))               # the flat of the foot
+    ball((0, .14, .29), 1, SKIN, f, scale=(.33, .56, .23))              # it rises toward the ankle
+    for x, y, r in [(-.25, -.8, .17), (-.03, -.9, .13), (.14, -.86, .115), (.27, -.78, .105), (.37, -.67, .095)]:
         t = L("toe", "foot")
         ball((x, y, r), r, SKIN, t)
-        ball((x, y - r * .25, r * 1.75), r * .55, "#ffe9dc", t, scale=(1, 1, .35))
+        ball((x, y - r * .25, r * 1.75), r * .55, "#ffe9dc", t, scale=(1, 1, .35), rough=.3)
 
 # ---------- things ----------
 def box(x=0, y=0, w=1.1, h=.9, lit=1, open_=False):
@@ -464,7 +503,7 @@ def road(x, w, lit):
     block((x, 0, 0), (w, 3.4, .05), .01, "#5c677d", lit)
     if w > .8:
         for y in (-1.3, -.45, .4, 1.25): block((x, y, .03), (.07, .42, .012), 0, "#ffffff", lit)
-def elephant(lit=1):
+def elephant(lit=1, glasses=False):
     """Nong Chang, the app's own elephant (just the head)."""
     c, c2, ear = "#8ecae6", "#5fa8d3", "#ffc8dd"
     for s in (-1, 1):
@@ -480,71 +519,126 @@ def elephant(lit=1):
         ball((s * .66, -.62, -.22), .17, "#ffafcc", lit, scale=(1, .3, .7))
     ts = [rad(a) for a in range(215, 330, 15)]
     line([(.42 + .15 * math.cos(t), -.86, -.42 + .1 * math.sin(t)) for t in ts], .028, "#023047", lit)
+    if glasses:
+        for s in (-1, 1):
+            bpy.ops.mesh.primitive_torus_add(major_radius=.25, minor_radius=.03, major_segments=64, minor_segments=16,
+                                             location=(s * .45, -.93, .13), rotation=(rad(90), 0, s * rad(24)))
+            done(bpy.context.object, mat("#023047", lit, .3), lit)
+        line([(-.21, -1.0, .19), (0, -1.06, .27), (.21, -1.0, .19)], .028, "#023047", lit)
+
+def teacher(pose="teach", lit=1):
+    """Nong Chang the teacher: the elephant standing up like a person, in a red jumper and round glasses.
+    pose: "teach" (a pointer in one hand, a book in the other), "cheer" (both arms up) or "wave"."""
+    c, nail, jumper, band = "#8ecae6", "#eef8fe", PINK, YELLOW        # red shows up on the yellow Continue button; yellow did not
+    by = .1                                                             # the body stands a little behind the face
+    def ring(z, r, thick, color, squash=.86):
+        bpy.ops.mesh.primitive_torus_add(major_radius=r, minor_radius=thick, major_segments=64, minor_segments=16, location=(0, by, z))
+        o = bpy.context.object
+        o.scale = (1, squash, 1)
+        done(o, mat(color, lit), lit)
+    for s in (-1, 1):                                                   # legs, feet, toenails
+        tube((s * .34, by, -2.2), (s * .34, by, -2.72), .26, c, lit, ends=False)
+        ball((s * .36, by - .1, -2.8), .31, c, lit, scale=(1.05, 1.3, .6))
+        for k in (-1, 0, 1): ball((s * .36 + k * .15, by - .47 + abs(k) * .05, -2.88), .075, nail, lit, scale=(1, .7, .9))
+    ball((0, by, -1.66), .8, c, lit, scale=(1, .86, 1))                 # the body, which shows under the jumper
+    cut(ball((0, by, -1.66), .83, jumper, lit, scale=(1, .86, 1)), (0, by, -1.2), (3, 3, 2))        # the jumper ends at its orange edge
+    ball((0, by, -1.2), .62, jumper, lit, scale=(1.08, .88, .8))        # the chest
+    ring(-2.2, .62, .09, band)                                          # the bottom edge of the jumper
+    ring(-.9, .47, .1, "#fff8e7", .9)                                   # a collar
+    def arm(s, hand):
+        sh, h = Vector((s * .58, by, -1.08)), Vector(hand)
+        d = (h - sh).normalized()
+        tube(sh, h - d * .26, .2, jumper, lit)
+        tube(h - d * .3, h - d * .18, .22, band, lit, ends=False)       # the cuff
+        ball(h, .22, c, lit)
+    if pose == "teach":
+        hand = Vector((1.18, -.3, -1.02))
+        arm(1, hand)
+        d = Vector((.86, -.08, .5)).normalized()
+        tube(hand - d * .28, hand + d * 1.0, .04, WOOD2, lit, rough=.4)             # the pointer
+        sparkle(hand + d * 1.16, .26, lit)
+        arm(-1, (-.84, -.3, -1.74))
+        def book():                                                             # a book under the other arm
+            for y in (-.075, .075): block((0, y, 0), (.6, .035, .82), .012, GREEN, lit)
+            block((-.28, 0, 0), (.045, .185, .82), .012, GREEN, lit)
+            block((.01, 0, 0), (.55, .12, .76), .008, "#fff8e7", lit)
+            block((.02, -.096, .12), (.34, .012, .2), .004, "#fff8e7", lit)     # the label on the cover
+        group(book, (-.98, -.2, -1.58), 1, 0)
+    elif pose == "cheer":
+        arm(1, (1.16, -.12, -.52))
+        arm(-1, (-1.16, -.12, -.52))
+        for x, z, size in ((-1.75, .95, .2), (1.8, 1.0, .26), (1.5, -1.7, .16), (-1.55, -1.9, .22)): sparkle((x, -.3, z), size, lit)
+    else:
+        arm(1, (1.2, -.2, -.6))
+        arm(-1, (-.98, 0, -1.72))
+    elephant(lit, glasses=True)
 
 # ---------- the pictures ----------
-P = {}
-def pic(name, center, width, up=8, around=0, wide=1):
+P, GROUND = {}, {}
+def pic(name, center=(0, 0, 0), width=3, up=8, around=0, wide=1, ground=None):
+    """ground: the height of the floor, for pictures where things stand on something; they get a soft shadow under them."""
     def wrap(make):
         P[name] = lambda: (stage(center, width, up, around, wide), make())
+        GROUND[name] = ground
         return make
     return wrap
 
 # the body
 KID = ((0, 0, 1.07), 2.4)
 for name, on in dict(head=["head"], body=["all"], arm=["arm"], leg=["leg"], foot=["foot"], shoulder=["shoulder"], knee=["knee"]).items():
-    pic(name, *KID, up=6)(lambda on=on: person("boy", on))
-pic("back", *KID, up=6)(lambda: person("boy", ["torso"], back=True))
-FACE = ((0, 0, -.42), 3.3)
+    pic(name, *KID, up=6, ground=0)(lambda on=on: person("boy", on))
+pic("back", *KID, up=6, ground=0)(lambda: person("boy", ["torso"], back=True))
+FACE = ((0, 0, -.55), 3.7)
 pic("face", *FACE)(lambda: face(["face"]))
 for name, kw in dict(hair={}, eye={}, ear={}, nose={}, cheek={}, eyebrow={}, neck={}, mouth=dict(mouth="open"), lips=dict(mouth="lips"),
                      teeth=dict(mouth="teeth"), tongue=dict(mouth="tongue"), beard=dict(man=True)).items():
     pic(name, *FACE)(lambda name=name, kw=kw: face(["mouth" if name == "lips" else name], **kw))
-HAND = ((-.12, 0, -.12), 3.0)
+HAND = ((-.22, 0, .26), 2.95)
 pic("hand", *HAND)(lambda: hand(["hand"]))
 pic("finger", *HAND)(lambda: hand(["index"]))
 pic("thumb", *HAND)(lambda: hand(["thumb"]))
 pic("nail", *HAND)(lambda: hand(["nail"]))
-pic("toe", (0, -.15, .35), 2.3, up=56, around=-32)(lambda: foot(["toe"]))
+pic("toe", (0, -.12, .42), 2.45, up=38, around=-36, ground=0)(lambda: foot(["toe"]))
 
 # where things are
 BOX = dict(up=24, around=-24)
-pic("in", (0, 0, .5), 2.3, up=34, around=-24)(lambda: (box(open_=True), red_ball(0, 0, .5, .36)))
-pic("on", (0, 0, .72), 2.2, **BOX)(lambda: (box(), red_ball(0, 0, 1.2)))
-pic("under", (0, 0, .55), 2.6, up=14, around=-24)(lambda: (table(), red_ball(0, 0, .34, .34)))
-pic("table", (0, 0, .55), 2.6, up=14, around=-24)(table)
-pic("nextTo", (.38, 0, .5), 2.6, **BOX)(lambda: (box(), red_ball(1.02, -.1, .3)))
-pic("behind", (-.2, .5, .6), 2.7, up=24, around=-14)(lambda: (red_ball(-.42, 1.25, .44, .44), box()))
-pic("inFront", (0, -.3, .5), 2.6, up=24, around=-14)(lambda: (box(), red_ball(.05, -1.05, .32, .32)))
-pic("between", (0, 0, .42), 3.1, up=22, around=-14)(lambda: (box(-1.0, 0, .85, .8), box(1.0, 0, .85, .8), red_ball(0, -.05, .32, .32)))
-pic("inside", (0, 0, .98), 2.5, up=10, around=-12)(lambda: (house(cutaway=True), group(lambda: person("boy", ["all"]), (0, -.1, .06), .5)))
-pic("outside", (.42, 0, .98), 3.2, up=10, around=-12)(lambda: (house(), group(lambda: person("boy", ["all"]), (1.55, -.3, 0), .62)))
-pic("near", (.42, 0, .98), 3.2, up=10, around=-12)(lambda: (house(), group(lambda: person("boy"), (1.55, -.5, 0), .62), arrow((.72, -1.0, .05), (1.62, -1.0, .05), r=.05)))
-pic("far", (-.2, 0, 1.3), 3.6, up=18, around=-12)(lambda: (group(house, (-1.05, 2.2, .5), .36), group(lambda: person("boy"), (.95, -1.4, 0), .68),
+pic("in", (0, 0, .5), 2.3, up=34, around=-24, ground=0)(lambda: (box(open_=True), red_ball(0, 0, .5, .36)))
+pic("on", (0, 0, .72), 2.2, **BOX, ground=0)(lambda: (box(), red_ball(0, 0, 1.2)))
+pic("under", (0, 0, .55), 2.6, up=14, around=-24, ground=0)(lambda: (table(), red_ball(0, 0, .34, .34)))
+pic("table", (0, 0, .55), 2.6, up=14, around=-24, ground=0)(table)
+pic("nextTo", (.38, 0, .5), 2.6, **BOX, ground=0)(lambda: (box(), red_ball(1.02, -.1, .3)))
+pic("behind", (-.2, .5, .6), 2.7, up=24, around=-14, ground=0)(lambda: (red_ball(-.42, 1.25, .44, .44), box()))
+pic("inFront", (0, -.3, .5), 2.6, up=24, around=-14, ground=0)(lambda: (box(), red_ball(.05, -1.05, .32, .32)))
+pic("between", (0, 0, .42), 3.1, up=22, around=-14, ground=0)(lambda: (box(-1.0, 0, .85, .8), box(1.0, 0, .85, .8), red_ball(0, -.05, .32, .32)))
+pic("inside", (0, 0, .98), 2.5, up=10, around=-12, ground=0)(lambda: (house(cutaway=True), group(lambda: person("boy", ["all"]), (0, -.1, .06), .5)))
+pic("outside", (.5, 0, .98), 3.55, up=10, around=-12, ground=0)(lambda: (house(), group(lambda: person("boy", ["all"]), (1.55, -.3, 0), .62)))
+pic("near", (.5, 0, .98), 3.55, up=10, around=-12, ground=0)(lambda: (house(), group(lambda: person("boy"), (1.55, -.5, 0), .62), arrow((.72, -1.0, .05), (1.62, -1.0, .05), r=.05)))
+pic("far", (-.08, 0, 1.3), 3.85, up=18, around=-12)(lambda: (group(house, (-1.05, 2.2, .5), .36), group(lambda: person("boy"), (.95, -1.4, 0), .68),
     dots([(-.7 + .23 * i + .22 * math.sin(i * .9), 1.75 - .36 * i, .42 - .045 * i) for i in range(9)])))
-pic("here", (.22, 0, 1.1), 2.6, up=10)(lambda: (person("boy", hand=(.72, -.12, .78)), pin(.9, -.2, .95)))
-pic("there", (.25, 0, 1.25), 2.75, up=16, around=-8)(lambda: (group(lambda: person("boy", hand=(.95, .1, 1.45)), (-.7, -1.0, 0), .8), pin(1.25, 2.3, .55),
+pic("here", (.22, 0, 1.1), 2.6, up=10, ground=0)(lambda: (person("boy", hand=(.72, -.12, .78)), pin(.9, -.2, .95)))
+pic("there", (.15, 0, .75), 2.95, up=16, around=-8)(lambda: (group(lambda: person("boy", hand=(.95, .1, 1.45)), (-.7, -1.0, 0), .8), pin(1.25, 2.3, .55),
     dots([(.2 + .13 * i, -.75 + .37 * i, 1.22 - .12 * i) for i in range(1, 8)])))
 
 # opposites
-pic("big", (.05, 0, -.2), 4.3)(lambda: (group(lambda: elephant(2), (-.45, 0, .25), 1), group(lambda: elephant(0), (1.5, -.3, -1.25), .36)))
-pic("small", (.05, 0, -.2), 4.3)(lambda: (group(lambda: elephant(0), (-.45, 0, .25), 1), group(lambda: elephant(2), (1.5, -.3, -1.25), .36)))
+pic("big", (0, 0, -.2), 4.75)(lambda: (group(lambda: elephant(2), (-.45, 0, .25), 1), group(lambda: elephant(0), (1.5, -.3, -1.25), .36)))
+pic("small", (0, 0, -.2), 4.75)(lambda: (group(lambda: elephant(0), (-.45, 0, .25), 1), group(lambda: elephant(2), (1.5, -.3, -1.25), .36)))
 pic("long", (0, 0, 0), 2.7, up=12)(lambda: (pencil(-1.2, .3, 2.4, 2), pencil(-1.2, -.3, 1.15, 0)))
 pic("short", (0, 0, 0), 2.7, up=12)(lambda: (pencil(-1.2, .3, 2.4, 0), pencil(-1.2, -.3, 1.15, 2)))
-pic("clean", (0, 0, .1), 2.5, up=52)(lambda: (plate(), sparkle((-.85, -.3, .75), .3), sparkle((.9, -.6, .1), .26), sparkle((.75, .2, .95), .16)))
+pic("clean", (0, 0, .1), 2.5, up=52, ground=0)(lambda: (plate(), sparkle((-.85, -.3, .75), .3), sparkle((.9, -.6, .1), .26), sparkle((.75, .2, .95), .16)))
 def dirt():
     plate()
     for x, y, r, c in [(-.1, .05, .3, "#8d5a2b"), (.2, -.1, .22, "#7a4a1e"), (-.3, -.22, .16, "#a47148"), (.42, .28, .1, "#6a994e"), (-.55, .25, .07, "#bc4749"), (.1, .5, .06, "#6a994e"), (.6, -.35, .08, "#8d5a2b")]:
         ball((x, y, .03), r, c, 1, scale=(1, .8, .22), rough=.8)
-pic("dirty", (0, 0, .1), 2.5, up=52)(dirt)
-pic("open", (-.15, 0, 1.03), 2.5, up=6, around=-16)(lambda: door(True))
-pic("closed", (0, 0, 1.03), 2.5, up=6, around=-16)(lambda: door(False))
+pic("dirty", (0, 0, .1), 2.5, up=52, ground=0)(dirt)
+pic("open", (-.15, 0, 1.03), 2.5, up=6, around=-16, ground=0)(lambda: door(True))
+pic("closed", (0, 0, 1.03), 2.5, up=6, around=-16, ground=0)(lambda: door(False))
 GLASS = ((0, 0, .75), 2.0)
-pic("full", *GLASS, up=16)(lambda: glass(1))
-pic("empty", *GLASS, up=16)(lambda: glass(0))
-pic("aLittle", *GLASS, up=16)(lambda: glass(.13))
-BOOKS = dict(center=(0, 0, .25), width=3.6, up=22, around=-22)
-pic("thick", **BOOKS)(lambda: (book(-.9, 0, .62, "#d1495b", 2), book(.95, 0, .14, BLUE, 0)))
-pic("thin", **BOOKS)(lambda: (book(-.9, 0, .62, "#d1495b", 0), book(.95, 0, .14, BLUE, 2)))
+pic("full", *GLASS, up=16, ground=0)(lambda: glass(1))
+pic("empty", *GLASS, up=16, ground=0)(lambda: glass(0))
+pic("aLittle", *GLASS, up=16, ground=0)(lambda: glass(.13))
+BOOKS = dict(center=(0, 0, .25), width=3.95, up=22, around=-22)
+pic("thick", **BOOKS, ground=0)(lambda: (book(-.9, 0, .62, "#d1495b", 2), book(.95, 0, .14, BLUE, 0)))
+pic("thin", **BOOKS, ground=0)(lambda: (book(-.9, 0, .62, "#d1495b", 0), book(.95, 0, .14, BLUE, 2)))
 ROADS = dict(center=(.1, 0, 0), width=3.4, up=48, around=0)
 pic("wide", **ROADS)(lambda: (road(-.55, 1.5, 2), road(1.2, .5, 0)))
 pic("narrow", **ROADS)(lambda: (road(-.55, 1.5, 0), road(1.2, .5, 2)))
@@ -555,7 +649,7 @@ def pit():
     block((0, 0, .12), (1.3, 1.0, .24), .0, "#8d5a2b", 1, rough=.8)
     for z, h, c in ((1.55, .6, "#4cc9f0"), (.98, .6, "#219ebc"), (.46, .5, "#126782")): block((0, .02, z), (1.2, .96, h), 0, c, 1, rough=.2)
     arrow((0, -.52, .4), (0, -.52, 1.7), "#ffffff", .04)
-pic("deep", (0, 0, 1.05), 3.2, up=8)(pit)
+pic("deep", (0, 0, 1.05), 3.5, up=13, around=-20, ground=0)(pit)
 
 # people
 def row(names, gap=1.2, shrink=1):
@@ -571,8 +665,8 @@ FAMILY = dict(mother="woman*,girl,boy", father="man*,boy,girl", sister="boy,girl
               parents="man*,woman*,girl,boy", children="man,woman,girl*,boy*")
 for name, who in FAMILY.items():
     names = who.split(",")
-    wide = max(1, (len(names) * 1.2 + .5) / 3.05)
-    pic("family-" + name, (0, 0, 1.42), 3.05, up=6, wide=wide)(lambda names=names: row(names))
+    wide = max(1, (len(names) * 1.2 + .7) / 3.2)
+    pic("family-" + name, (0, 0, 1.38), 3.2, up=6, wide=wide, ground=0)(lambda names=names: row(names))
 def queue(who):
     for i, kind in enumerate(["girl", "man", "boy"]):
         group(lambda: person(kind, ["all"] if who == i + 1 else []), (1.0 - i * 1.2, 0, 0), 1)
@@ -580,15 +674,19 @@ def queue(who):
     block((2.3, .04, 1.2), (.8, .1, 2.3), .02, WOOD, 1)
     ball((2.02, -.03, 1.2), .05, "#ffd166", 1)
 for i, name in enumerate(["first", "second", "last"]):
-    pic(name, (.42, 0, 1.42), 3.05, up=6, wide=1.7)(lambda i=i: queue(i + 1))
+    pic(name, (.38, 0, 1.38), 3.2, up=6, wide=1.72, ground=0)(lambda i=i: queue(i + 1))
 
 # the mascot, and pieces that tools/blender/compose.py puts together with emoji pictures
-pic("mascot", (0, -.3, -.25), 3.45)(lambda: elephant(1))
+TEACHER = dict(width=4.75, up=5, around=-8, ground=-2.99)
+pic("mascot", (.28, 0, -.95), **TEACHER)(lambda: teacher("teach"))
+pic("mascot-cheer", (0, 0, -.92), **TEACHER)(lambda: teacher("cheer"))
+pic("mascot-wave", (0, 0, -.95), **TEACHER)(lambda: teacher("wave"))
+pic("mascot-head", (0, -.3, -.25), 3.45)(lambda: elephant(1, glasses=True))        # for the app icon
 
 for name, make in P.items():
     if ONLY and name not in ONLY: continue
     make()
-    shoot(name)
+    shoot(name, GROUND[name])
     print("made", name, flush=True)
 
 # ---------- the big pictures behind the Find It scenes ----------
@@ -722,3 +820,227 @@ for name, make in B.items():
     s.render.filepath = os.path.join(OUT, "scene-" + name + ".png")
     bpy.ops.render.render(write_still=True)
     print("made scene", name, flush=True)
+
+# ---------- the jungle behind the whole app ----------
+# Four pictures with nothing behind them, which style.css puts on top of each other (see ".jungle" there):
+#   bg-far     far hills and tree tops, in pale misty colors. Its left side fits its right side, so it can repeat sideways.
+#   bg-left    bamboo, big leaves and flowers for the bottom left corner of the screen
+#   bg-right   a palm, wide leaves and flowers for the bottom right corner
+#   bg-vines   leaves hanging down, for a top corner
+LEAF = ["#2f9e6e", "#52b788", "#74c69d", "#3fae7c", "#8fd18a", "#b5d96a"]
+
+def leaf(base, tip, width, color, lit=1, fold=.2, droop=.1, roll=0, long=False, rib=None, face=(0, -1, .25), rough=.5, n=12):
+    """A leaf from base to tip, folded a little along its middle. long: the same width nearly all along (a banana leaf).
+    roll: turns the leaf around its own middle line. rib: the color of a line along the middle."""
+    base, tip = Vector(base), Vector(tip)
+    d = tip - base
+    length = d.length
+    verts, faces, mid = [], [], []
+    for i in range(n + 1):
+        t = i / n
+        if long: w = width / 2 * min(1, (t * 5) ** .7) * (1 - t ** 4) ** .6
+        else: w = width / 2 * 2.55 * t ** .55 * (1 - t) ** .85
+        z = -droop * length * t * t
+        verts += [(-w, t * length, z + fold * w), (0, t * length, z), (w, t * length, z + fold * w)]
+        mid.append((0, t * length * .96, z + .012))
+    for i in range(n):
+        a = 3 * i
+        faces += [(a, a + 1, a + 4, a + 3), (a + 1, a + 2, a + 5, a + 4)]
+    o = solid(verts, faces, color, lit, rough=rough, smooth=True)
+    m = o.modifiers.new("thick", "SOLIDIFY")
+    m.thickness, m.offset = max(.012, width * .05), 0
+    y = d.normalized()
+    z = Vector(face)
+    z = (z - z.dot(y) * y).normalized()
+    turn = Matrix((y.cross(z), y, z)).transposed().to_4x4() @ Matrix.Rotation(rad(roll), 4, "Y")
+    parts = [o]
+    if rib: parts.append(line(mid, max(.01, width * .045), rib, lit, radii=[1 - .7 * i / n for i in range(n + 1)]))
+    for part in parts: part.matrix_world = Matrix.Translation(base) @ turn
+    return o
+def frond(base, ctrl, tip, color, n=9, size=.5, width=.14, stem="#3d8b5f", lit=1):
+    """A palm or fern leaf: a bent stem with small leaves along both sides. It bends from base toward ctrl and ends at tip."""
+    a, b, c = Vector(base), Vector(ctrl), Vector(tip)
+    at = lambda u: a * (1 - u) ** 2 + b * 2 * u * (1 - u) + c * u * u
+    along = lambda u: ((b - a) * (1 - u) + (c - b) * u).normalized()
+    line([tuple(at(i / 10)) for i in range(11)], size * .06, stem, lit, radii=[1 - .7 * i / 10 for i in range(11)])
+    for k in range(1, n + 1):
+        u = .1 + .88 * k / n
+        p, t = at(u), along(u)
+        side = t.cross(Vector((0, -1, 0))).normalized()
+        long_ = size * (1 - .7 * u ** 1.6)
+        if k == n: leaf(p, p + t * long_ * 1.2, width * .8, color, lit, droop=.1)
+        else:
+            for sgn in (-1, 1): leaf(p, p + (side * sgn + t * .75).normalized() * long_, width, color, lit, droop=.12)
+def bamboo(x, y, height, lean=.0, r=.08, color="#8fcf5f", knot="#5f9f48", leaves=3, rng=None):
+    """One bamboo cane standing at (x, y), with a few thin leaves near the top."""
+    rng = rng or random.Random(1)
+    z, n = -.3, 0
+    while z < height:
+        top = min(height, z + .62)
+        a, b = Vector((x + lean * z, y, z)), Vector((x + lean * top, y, top))
+        tube(a, b, r, color, 1, rough=.35, ends=False)
+        tube(b - Vector((0, 0, .025)), b + Vector((0, 0, .025)), r * 1.2, knot, 1, rough=.4, ends=False, sides=24)
+        if top > height * .45 and n % 2 == 0:
+            for k in range(leaves):
+                sgn = 1 if (k + n // 2) % 2 == 0 else -1
+                out = Vector((sgn * rng.uniform(.45, .7), rng.uniform(-.25, .05), rng.uniform(-.4, .2)))
+                leaf(b, b + out * rng.uniform(.7, 1.0), .15, rng.choice(["#74c69d", "#8fd18a", "#52b788"]), droop=.2)
+        z, n = top, n + 1
+    cone((x + lean * height, y, height), (x + lean * (height + .3), y, height + .3), r * .9, 0, color, 1, rough=.35)      # the cane ends in a point
+def flower(loc, size=.3, color="#fffdf2", heart="#ffc93c", petals=5, turn=0):
+    """A flower that faces the camera. White with a yellow heart is dok champa, the flower of Laos."""
+    x, y, z = loc
+    for k in range(petals):
+        a = rad(turn + 90 + 360 * k / petals)
+        ball((x + math.cos(a) * size * .5, y + .02 * (k % 2), z + math.sin(a) * size * .5), size * .5, color, 1, scale=(1, .28, .62), rot=(0, -a, 0), rough=.4)
+        ball((x + math.cos(a) * size * .24, y - size * .1, z + math.sin(a) * size * .24), size * .2, heart, 1, scale=(1, .3, .7), rot=(0, -a, 0), rough=.4)
+    ball((x, y - size * .12, z), size * .13, heart, 1, scale=(1, .5, 1))
+def bush(x, y, z, r, colors, rng, n=6):
+    """A round bush or tree top: a heap of balls."""
+    for k in range(n):
+        a = rng.uniform(0, math.tau)
+        ball((x + math.cos(a) * r * rng.uniform(.2, .7), y + rng.uniform(-.2, .2) * r, z + abs(math.sin(a)) * r * rng.uniform(.1, .6)),
+             r * rng.uniform(.55, .8), rng.choice(colors), 1, rough=.8)
+
+J = {}
+def jungle(name, center, width, wide=1, pixels=1024, suns=False):
+    def keep(make): J[name] = (make, center, width, wide, pixels, suns)
+    return keep
+
+@jungle("left", (2, 0, 2), 4)
+def _():
+    rng = random.Random(7)
+    # Nothing may reach the top or the right side of this picture: those sides end in the middle of the screen.
+    for x, y, h, lean, r in ((.25, .9, 3.55, .035, .095), (.66, .6, 3.2, .06, .08), (1.08, .3, 2.4, .1, .065)): bamboo(x, y, h, lean, r, rng=rng)
+    # big banana leaves
+    for tip, w, c, roll in (((1.75, -.3, 3.05), .78, LEAF[1], -18), ((2.75, -.4, 2.1), .7, LEAF[3], 14), ((3.45, -.5, .95), .6, LEAF[2], 24), ((.25, -.2, 2.5), .6, LEAF[0], -30)):
+        leaf((.55, -.3, -.1), tip, w, c, long=True, droop=.16, roll=roll, rib="#c7ebb0", fold=.14)
+    for ctrl, tip, c in (((1.9, -.7, 1.5), (2.9, -.7, 1.15), LEAF[4]), ((2.4, -.75, .9), (3.75, -.75, .35), LEAF[5]), ((1.2, -.8, 1.3), (1.55, -.8, 1.75), LEAF[2])):
+        frond((1.5, -.7, -.1), ctrl, tip, c, n=9, size=.52)
+    for x, r, c in ((.1, .62, LEAF[0]), (.95, .5, LEAF[3]), (1.8, .42, LEAF[0]), (2.65, .36, LEAF[1]), (3.4, .28, LEAF[3])):
+        bush(x, -.35, -.22, r, [c, LEAF[1], LEAF[0]], rng)
+    flower((1.25, -1.1, .62), .34)
+    flower((2.25, -1.1, .3), .27, turn=30)
+    flower((.42, -1.1, 1.18), .24, turn=12)
+
+@jungle("right", (2, 0, 2), 4)
+def _():
+    rng = random.Random(11)
+    # Nothing may reach the top or the left side of this picture.
+    # a young palm in the corner
+    for ctrl, tip, c in (((3.2, .2, 2.9), (1.55, .2, 2.75), LEAF[1]), ((3.55, .3, 3.2), (2.7, .3, 3.3), LEAF[0]), ((3.9, .2, 3.3), (4.3, .2, 3.4), LEAF[3]),
+                         ((3.0, .1, 2.0), (1.2, .1, 1.5), LEAF[3]), ((3.6, .25, 2.6), (3.0, .25, 3.3), LEAF[2])):
+        frond((3.75, .2, -.1), ctrl, tip, c, n=12, size=.82, width=.17)
+    # wide leaves on stalks, like taro
+    for foot, top, tip, w, c, roll in (((3.1, -.5, -.1), (2.55, -.5, 1.55), (1.75, -.6, .95), 1.0, LEAF[2], 10), ((3.4, -.4, -.1), (3.3, -.4, 2.1), (2.6, -.5, 1.4), 1.05, LEAF[1], -8),
+                                       ((2.6, -.7, -.1), (1.75, -.7, .8), (.85, -.8, .5), .8, LEAF[4], 16), ((3.7, -.6, -.1), (3.85, -.6, 1.35), (3.25, -.7, .7), .9, LEAF[0], -14)):
+        line([foot, ((foot[0] + top[0]) / 2 + .1, foot[1], (foot[2] + top[2]) / 2), top], .04, "#3d8b5f", 1)
+        leaf(top, tip, w, c, droop=.08, roll=roll, rib="#d3f0c2", fold=.12)
+    for x, r, c in ((3.9, .6, LEAF[0]), (3.1, .5, LEAF[3]), (2.3, .4, LEAF[0]), (1.5, .34, LEAF[1]), (.75, .26, LEAF[3])):
+        bush(x, -.35, -.22, r, [c, LEAF[1], LEAF[0]], rng)
+    flower((2.9, -1.2, .55), .34, "#ff7a93", "#ffd166", turn=20)
+    flower((2.05, -1.2, .28), .26, "#ff9db0", "#ffd166")
+    flower((3.6, -1.2, 1.2), .25, turn=8)
+    flower((1.3, -1.2, .22), .2, turn=40)
+
+@jungle("vines", (2, 0, 2), 4)
+def _():
+    rng = random.Random(5)
+    # Nothing may reach the bottom or the right side of this picture.
+    # big leaves that reach in from the corner
+    for base, tip, w, c, roll in (((-.3, .2, 4.3), (1.9, .2, 3.25), .7, LEAF[1], 12), ((.4, .3, 4.5), (2.9, .3, 3.75), .62, LEAF[0], -10), ((-.4, .1, 3.9), (.9, .1, 2.2), .6, LEAF[3], 20)):
+        leaf(base, tip, w, c, long=True, droop=.1, roll=roll, rib="#c7ebb0", fold=.14)
+    # vines that hang down, with a leaf on one side, then the other
+    for x, y, long_, sway, c in ((.35, -.2, 3.3, .16, LEAF[2]), (1.05, -.3, 2.3, -.12, LEAF[1]), (1.8, -.2, 1.55, .1, LEAF[4]), (2.6, -.3, .95, -.08, LEAF[2]), (3.3, -.2, .5, .05, LEAF[1])):
+        n = max(3, round(long_ / .28))
+        pts = [(x + sway * math.sin(k * 1.1) * (k / n), y, 4.15 - long_ * k / n) for k in range(n + 1)]
+        line(pts, .028, "#3d8b5f", 1)
+        for k in range(1, n + 1):
+            px, py, pz = pts[k]
+            sgn = 1 if k % 2 else -1
+            size = rng.uniform(.3, .42) * (1 - .25 * k / n)
+            leaf((px, py, pz), (px + sgn * size * .85, py - .08, pz - size * .55), size * .8, c if k % 3 else LEAF[5], droop=.1, fold=.16, roll=sgn * 10)
+        if long_ > 1.4: flower((pts[-1][0], y - .25, pts[-1][2] - .12), .24, turn=rng.uniform(0, 60))
+
+FAR_W = 14          # how wide bg-far is, in the units things are built in; everything is built three times so the sides fit together
+@jungle("far", (0, 0, 2.0), 4.2, wide=FAR_W / 4.2, pixels=640, suns=True)
+def _():
+    rng = random.Random(3)
+    def thrice(make, x):
+        seed = rng.random()
+        for dx in (-FAR_W, 0, FAR_W): make(x + dx, random.Random(seed))
+    def spread(n, jitter):
+        return [-FAR_W / 2 + FAR_W * (k + .5 + rng.uniform(-jitter, jitter)) / n for k in range(n)]
+    def hill(x, rr, y, r, h, c):
+        """A steep hill with a lower shoulder on each side, so no two look alike."""
+        ball((x, y, 0), 1, c, 1, scale=(r, .8, h), rough=.95)
+        ball((x - r * rr.uniform(.45, .7), y + .1, 0), 1, c, 1, scale=(r * rr.uniform(.5, .75), .8, h * rr.uniform(.45, .7)), rough=.95)
+        ball((x + r * rr.uniform(.45, .7), y + .1, 0), 1, c, 1, scale=(r * rr.uniform(.4, .65), .8, h * rr.uniform(.3, .55)), rough=.95)
+    def palm(x, rr, y, h, trunk, green):
+        lean = rr.uniform(-.35, .35)
+        top = Vector((x + lean, y, h))
+        line([(x, y, 0), (x + lean * .25, y, h * .5), tuple(top)], .06, trunk, 1, radii=[1.2, 1, .8], rough=.8)
+        for k in range(7):
+            a = rad(-50 + 280 * k / 6 + rr.uniform(-10, 10))
+            long_ = rr.uniform(.6, .85)
+            leaf(top, top + Vector((math.cos(a), -.05, math.sin(a) * .8 + .1)) * long_, long_ * .3, green, long=True, droop=.3, fold=.2, rough=.8)
+    def tree(x, rr, y, h, trunk, greens):
+        tube((x, y, 0), (x + rr.uniform(-.1, .1), y, h), .09, trunk, 1, rough=.8, ends=False)
+        bush(x, y, h, rr.uniform(.6, .8), greens, rr, n=5)
+    def tuft(x, rr, y, greens):
+        for k in range(rr.randint(3, 5)):
+            a = rad(rr.uniform(35, 145))
+            long_ = rr.uniform(.3, .55)
+            leaf((x, y, .22), (x + math.cos(a) * long_, y - .05, .22 + math.sin(a) * long_), long_ * .32, rr.choice(greens), droop=.15, rough=.7)
+    # the farthest: tall steep hills, as around Vang Vieng, almost lost in the mist
+    for x in spread(8, .35):
+        r, h, c = rng.uniform(.8, 1.3), rng.uniform(2.0, 3.3), rng.choice(["#cfe6e6", "#c6e0e2"])
+        thrice(lambda x, rr, r=r, h=h, c=c: hill(x, rr, 9, r, h, c), x)
+    for x in spread(6, .3):
+        r, h = rng.uniform(1.8, 2.6), rng.uniform(1.4, 2.0)
+        thrice(lambda x, rr, r=r, h=h: hill(x, rr, 7.5, r, h, "#b9dccb"), x)
+    for x in spread(5, .4):
+        h = rng.uniform(1.7, 2.2)
+        thrice(lambda x, rr, h=h: tree(x, rr, 6, h, "#b7c7b0", ["#a9d8bb", "#b4dcc0"]), x)
+    # two rows of tree tops, greener as they come nearer, with palms standing between them
+    for x in spread(15, .4):
+        r, z = rng.uniform(.6, .9), rng.uniform(.7, 1.05)
+        thrice(lambda x, rr, r=r, z=z: bush(x, 5, z, r, ["#a3d5b6", "#99cfae", "#aedabb"], rr, n=5), x)
+    for x in spread(6, .4):
+        h = rng.uniform(1.8, 2.5)
+        thrice(lambda x, rr, h=h: palm(x, rr, 4, h, "#a9bfa6", "#83c79f"), x)
+    for x in spread(17, .4):
+        r, z = rng.uniform(.5, .75), rng.uniform(.28, .5)
+        thrice(lambda x, rr, r=r, z=z: bush(x, 3, z, r, ["#86cba3", "#7bc49b", "#90d0a6"], rr, n=5), x)
+    # in front: grass, and a few flowers
+    for x in spread(30, .45):
+        thrice(lambda x, rr: tuft(x, rr, 1.6, ["#63ba8a", "#58b182", "#74c598"]), x)
+    for x in spread(9, .45):
+        c = rng.choice(["#fffdf2", "#fffdf2", "#ff9db0"])
+        thrice(lambda x, rr, c=c: flower((x, 1.3, rr.uniform(.4, .6)), .2, c, "#ffd166", turn=rr.uniform(0, 70)), x)
+    block((0, 6, -.4), (FAR_W * 3, 9.4, 1.4), 0, "#72c096", 1, rough=.9)          # the ground, so nothing shows through at the bottom
+
+def shoot_jungle(name):
+    make, center, width, wide, pixels, suns = J[name]
+    stage(center, width, up=4, wide=wide)
+    s = bpy.context.scene
+    s.render.resolution_x, s.render.resolution_y = round(pixels * wide * SIZE / 1024), round(pixels * SIZE / 1024)
+    if suns:
+        # light that is the same everywhere, so the left side of the picture is lit like the right side
+        for o in list(s.objects):
+            if o.type == "LIGHT": bpy.data.objects.remove(o)
+        for name_, power, color, turn in (("key", 2.1, (1, .96, .9), (rad(50), 0, rad(-28))), ("fill", .7, (1, .86, .94), (rad(70), 0, rad(40)))):
+            d = bpy.data.lights.new(name_, "SUN")
+            d.energy, d.color, d.angle = power, color, rad(20)
+            o = bpy.data.objects.new(name_, d)
+            s.collection.objects.link(o)
+            o.rotation_euler = turn
+        try: s.eevee.use_overscan, s.eevee.overscan_size = True, 10
+        except Exception: pass
+    make()
+    s.render.filepath = os.path.join(OUT, "bg-" + name + ".png")
+    bpy.ops.render.render(write_still=True)
+    print("made jungle", name, flush=True)
+for name in J:
+    if ONLY and "bg-" + name not in ONLY: continue
+    shoot_jungle(name)

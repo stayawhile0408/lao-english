@@ -1,5 +1,6 @@
-"""Finishes the big pictures behind the Find It scenes: puts a sky (or a plain color) behind each render
-and saves it as a small .webp file.
+"""Finishes the big pictures: puts a sky (or a plain color) behind each Find It scene (scene-*.png),
+shrinks the pieces of the jungle behind the app (bg-*.png, which keep their see-through parts),
+and saves them all as small .webp files.
 Run:  python3 tools/blender/scenes.py <folder with the renders> <folder to save into>"""
 import os, sys
 from PIL import Image
@@ -22,3 +23,10 @@ for f in sorted(os.listdir(src)):
     back = strip.resize(pic.size).convert("RGBA")
     Image.alpha_composite(back, pic).convert("RGB").resize((WIDTH, HEIGHT), Image.LANCZOS).save(os.path.join(out, f"scene-{name}.webp"), quality=84, method=4)
     print("saved scene", name)
+# the jungle: bg-far is a wide strip, the others are square corner pieces
+for f in sorted(os.listdir(src)):
+    if not (f.startswith("bg-") and f.endswith(".png")): continue
+    pic = Image.open(os.path.join(src, f)).convert("RGBA")
+    high = 576 if pic.width > pic.height * 2 else 720
+    pic.resize((round(pic.width * high / pic.height), high), Image.LANCZOS).save(os.path.join(out, f[:-4] + ".webp"), quality=82, method=6)
+    print("saved", f[:-4])
